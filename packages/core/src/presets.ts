@@ -17,6 +17,7 @@ export const PRESETS: Record<PresetName, { rules: Partial<Record<RuleId, RuleEnt
       WARN_REPEATED_INSTRUCTION: ["on", { minChars: 12 }],
       INFO_UNSUPPORTED_SYNTAX: "warning",
       INFO_UNUSED_DISABLE: "warning",
+      INFO_NO_EFFECT_INSTRUCTION: "warning",
       FIN_CONTEXT_SNOWBALL: ["on", { steps: 25 }],
       FIN_CACHE_MISS: ["on", { minHitRatio: 0.5 }],
       FIN_MODEL_OVERKILL: ["on", { minSessions: 2 }],

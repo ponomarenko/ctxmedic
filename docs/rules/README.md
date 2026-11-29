@@ -15,6 +15,7 @@ Rules with `FIN_` read your local session logs; the others read config files.
 | [`INFO_UNUSED_DISABLE`](INFO_UNUSED_DISABLE.md) | Remove ctxmedic-disable comments that silence nothing | `suggestion` |  |  |
 | [`WARN_STALE_REFERENCE`](WARN_STALE_REFERENCE.md) | Paths and scripts named in instructions must exist | `problem` |  | ✔ |
 | [`WARN_REPEATED_INSTRUCTION`](WARN_REPEATED_INSTRUCTION.md) | Do not repeat an instruction in the files a harness loads together | `suggestion` | ✔ | ✔ |
+| [`INFO_NO_EFFECT_INSTRUCTION`](INFO_NO_EFFECT_INSTRUCTION.md) | Replace instructions the agent cannot act on with concrete, checkable ones | `suggestion` |  | ✔ |
 | [`FIN_BLOAT_IGNORE`](FIN_BLOAT_IGNORE.md) | Keep build output and lockfiles out of the AI index with an ignore file | `suggestion` | ✔ |  |
 | [`FIN_UNUSED_MCP`](FIN_UNUSED_MCP.md) | Remove MCP servers that are never called | `suggestion` |  | ✔ |
 | [`FIN_MODEL_OVERKILL`](FIN_MODEL_OVERKILL.md) | Route one-shot tasks to a cheaper model | `suggestion` |  | ✔ |
@@ -116,6 +117,7 @@ critical); a rule given options replaces them. `ignores` add up.
 | `WARN_REPEATED_INSTRUCTION` | `minChars: 20` | `minChars: 12` |
 | `INFO_UNSUPPORTED_SYNTAX` | info | warning |
 | `INFO_UNUSED_DISABLE` | info | warning |
+| `INFO_NO_EFFECT_INSTRUCTION` | info | warning |
 | `FIN_CONTEXT_SNOWBALL` | `steps: 35` | `steps: 25` |
 | `FIN_CACHE_MISS` | `minHitRatio: 0.4` | `minHitRatio: 0.5` |
 | `FIN_MODEL_OVERKILL` | `minSessions: 3` | `minSessions: 2` |

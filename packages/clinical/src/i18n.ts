@@ -137,6 +137,13 @@ const en: Messages = {
             ? `Delete line ${f.line} of ${f.files[0]}, the repeat of line ${String(d(f, "first")).split(":").pop()}.`
             : `Keep the instruction in one place: delete line ${f.line} of ${f.files[0]} or ${d(f, "first")}.`,
     },
+    INFO_NO_EFFECT_INSTRUCTION: {
+      name: "Placebo",
+      prognosis: (f) =>
+        `${n(d(f, "tokens"))} tokens in every session for a line the agent cannot act on: it already tries to write good code, and nothing here says what good means or how to check it.`,
+      action: (f) =>
+        `Replace line ${f.line} of ${f.files[0]} with a concrete, checkable rule that names a tool, a limit or a command (for example "Run pnpm lint before every commit"), or delete it.`,
+    },
     FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",
       prognosis: (f) => `${d(f, "harness")} indexes build output and lockfiles. Search results fill with junk and retrieval burns tokens.`,

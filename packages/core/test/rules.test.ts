@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyFix, examine, HarnessProfile, findSecrets, redactSecrets, similarity, type Examination } from "@ctxmedic/core";
+import { applyFix, examine, HarnessProfile, findSecrets, noEffectPhrase, redactSecrets, similarity, type Examination } from "@ctxmedic/core";
 import { harnesses } from "@ctxmedic/harnesses";
 
 const shared = Array.from({ length: 40 }, (_, i) => `- Always follow coding convention number ${i} carefully.`).join("\n");
@@ -236,5 +236,88 @@ describe("WARN_REPEATED_INSTRUCTION", () => {
     const strict = project({ "CLAUDE.md": "- Short rule here\n- Short rule here\n", "ctxmedic.config.json": JSON.stringify({ extends: "ctxmedic:strict" }) });
     expect((await repeats(strict)).map((f) => f.line)).toEqual([2]);
     fs.rmSync(path.join(process.env.CTXMEDIC_HOME!, ".claude"), { recursive: true });
+  });
+});
+
+describe("INFO_NO_EFFECT_INSTRUCTION", () => {
+  it("matches whole vague instructions, with fillers, contractions and adjective runs", () => {
+    const vague = [
+      "Write clean code.",
+      "Always write clean, maintainable and well-structured code",
+      "You should follow best practices.",
+      "**Important:** make sure to follow industry best practices at all times",
+      "Please keep the code readable",
+      "Make sure the code is high-quality and bug-free.",
+      "Code should be clean and efficient",
+      "Don't make mistakes!",
+      "Avoid bugs",
+      "Be careful.",
+      "Use your best judgment",
+      "Use common sense",
+      "Do your best",
+      "Write good tests",
+      "Follow good coding practices where possible",
+    ];
+    for (const line of vague) expect(noEffectPhrase(line), line).toBeDefined();
+  });
+
+  it("leaves concrete lines alone, even when they share the words", () => {
+    const concrete = [
+      "Write tests with Vitest",
+      "Write clean code in src/ only; generated code lives in gen/",
+      "Follow the best practices in docs/style.md",
+      "Keep functions under 40 lines",
+      "Avoid bugs in the parser by fuzzing it with `pnpm fuzz`",
+      "Be concise: answer in three sentences or fewer",
+      "Use pnpm, never npm",
+      "Code should be formatted with Prettier",
+      "Write code",
+      "Do not make network calls",
+      "Make sure",
+    ];
+    for (const line of concrete) expect(noEffectPhrase(line), line).toBeUndefined();
+  });
+
+  const project = (files: Record<string, string>) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-noeffect-"));
+    for (const [p, c] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true });
+      fs.writeFileSync(path.join(root, p), c);
+    }
+    return root;
+  };
+  const found = async (root: string) =>
+    (await examine(root, harnesses, { global: false })).findings.filter((f) => f.ruleId === "INFO_NO_EFFECT_INSTRUCTION").map((f) => [f.files[0], f.line, f.severity]);
+
+  it("reports each vague line in instructions, rules and skills, but not headings or code", async () => {
+    const root = project({
+      "CLAUDE.md": "# Write clean code\n\n- Write clean code.\n- Write tests with Vitest\n\n```md\nFollow best practices\n```\nFollow best practices.\n",
+      ".cursor/rules/style.mdc": "---\nalwaysApply: true\n---\n- Be thorough\n",
+      ".claude/skills/review/SKILL.md": "---\nname: review\ndescription: Use when reviewing a pull request\n---\nUse your judgment.\n",
+    });
+    expect(await found(root)).toEqual([
+      [".claude/skills/review/SKILL.md", 5, "info"],
+      [".cursor/rules/style.mdc", 4, "info"],
+      ["CLAUDE.md", 3, "info"],
+      ["CLAUDE.md", 9, "info"],
+    ]);
+  });
+
+  it("takes extra phrases from the config, and the strict preset raises it to a warning", async () => {
+    const root = project({
+      "CLAUDE.md": "- Think like a senior engineer\n- Write clean code\n",
+      "ctxmedic.config.json": JSON.stringify({ extends: "ctxmedic:strict", rules: { INFO_NO_EFFECT_INSTRUCTION: ["warning", { phrases: ["think like a (senior|staff) engineer"] }] } }),
+    });
+    expect(await found(root)).toEqual([
+      ["CLAUDE.md", 1, "warning"],
+      ["CLAUDE.md", 2, "warning"],
+    ]);
+  });
+
+  it("stays fast on a hostile line", () => {
+    const start = performance.now();
+    noEffectPhrase("write " + "clean and ".repeat(5000) + "code");
+    noEffectPhrase("clean ".repeat(23) + "x");
+    expect(performance.now() - start).toBeLessThan(200);
   });
 });

@@ -341,3 +341,28 @@ line-level disable comment silences; the rule reads those comments itself, so
 `ctxmedic-disable` parsing moved to `directives.ts` to keep rules free of an
 import cycle with `config.ts`. Repeats across files are reported, never fixed:
 which file should keep the rule is the user's call.
+
+## ADR-029 No-effect instructions: whole-line templates, matched word by word
+`INFO_NO_EFFECT_INSTRUCTION` (#66) reports instructions such as "Write clean
+code" that give the agent nothing to act on. The hard part is not reporting
+concrete lines that use the same words ("Write tests with Vitest").
+
+- **Whole-instruction match.** A template must cover the entire instruction,
+  after dropping fillers ("you should", "make sure to", "at all times") and
+  ignoring "please"/"always". Any concrete word left over (a tool, a path, a
+  number) means no match. This trades recall for precision: "write clean code
+  and stuff" is missed, a concrete line is never flagged. Lines over 24 words
+  are skipped.
+- **Templates, not regexes.** Built-in and user phrases share one small
+  syntax (`word`, `(a|b)`, `[a|b]`, `{adj}`), matched over word arrays with a
+  memoized matcher. Users extend the list from `ctxmedic.config.json`
+  without writing regexes, and no user input reaches a regex engine (the
+  ReDoS lesson of #122).
+- **Detection data lives in core.** The phrase and adjective lists are
+  English detection patterns, not user-facing text, so they sit next to the
+  rule (`NO_EFFECT_PHRASES`, `NO_EFFECT_ADJECTIVES`) rather than in the
+  clinical message catalogs. Instructions in other languages are not
+  matched; per-language phrase lists can be added the same way when needed.
+- **No auto-fix.** A replacement needs to know the project; the card gives a
+  concrete example instead. Semantic vagueness beyond the list stays with
+  `consult --ai` (#69).
