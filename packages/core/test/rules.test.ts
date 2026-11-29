@@ -152,3 +152,89 @@ describe("WARN_STALE_REFERENCE", () => {
     expect(await stale(root)).toEqual([[3, "gen/other.ts"]]);
   });
 });
+
+describe("WARN_REPEATED_INSTRUCTION", () => {
+  const project = (files: Record<string, string>) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-repeat-"));
+    for (const [p, c] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true });
+      fs.writeFileSync(path.join(root, p), c);
+    }
+    return root;
+  };
+  const repeats = async (root: string, global = false) =>
+    (await examine(root, harnesses, { global })).findings.filter((f) => f.ruleId === "WARN_REPEATED_INSTRUCTION");
+  const claude = [
+    "# Project", // 1
+    "- Run `pnpm test` before every commit.", // 2
+    "- Keep functions small and focused on one task", // 3
+    "## Workflow", // 4
+    "* run `pnpm test`   before every commit", // 5: same as 2 after normalizing
+    "- [ ] **Keep functions small** and focused on one task.", // 6: same as 3
+    "", // 7
+    "Example:", // 8: too short to compare
+    "Example:", // 9
+    "```bash", // 10
+    "- Run `pnpm test` before every commit.", // 11: code, not an instruction
+    "```", // 12
+    "| Never push directly to the main branch |", // 13: table
+    "Never push directly to the main branch.", // 14
+  ].join("\n");
+
+  it("reports repeats inside a file and across files of one harness; the fix removes only the in-file ones", async () => {
+    const root = project({
+      "CLAUDE.md": claude,
+      ".claude/rules/git.md": "# Git\n\n- Never push directly to the main branch\n", // always on: no frontmatter
+      ".claude/rules/scoped.md": "---\npaths: [\"src/**\"]\n---\n- Run `pnpm test` before every commit.\n", // loads on demand
+      "AGENTS.md": "- Keep functions small and focused on one task\n", // another harness
+    });
+    const found = await repeats(root);
+    expect(found.map((f) => [f.files, f.line, f.data.first, f.data.sameFile])).toEqual([
+      [["CLAUDE.md"], 5, "CLAUDE.md:2", true],
+      [["CLAUDE.md"], 6, "CLAUDE.md:3", true],
+      [[".claude/rules/git.md", "CLAUDE.md"], 3, "CLAUDE.md:14", false],
+    ]);
+    expect(found[0]!.data.harness).toBe("claude-code");
+    expect(found[0]!.fix).toEqual(found[1]!.fix); // one fix cleans the whole file
+    expect(found[2]!.fix).toBeUndefined();
+
+    await applyFix(found[0]!.fix!, { root, force: true });
+    const fixed = fs.readFileSync(path.join(root, "CLAUDE.md"), "utf8").split("\n");
+    expect(fixed).toEqual(claude.split("\n").filter((_, i) => i !== 4 && i !== 5));
+    expect(fs.readFileSync(path.join(root, ".claude/rules/git.md"), "utf8")).toContain("Never push");
+    expect((await repeats(root)).map((f) => f.line)).toEqual([3]); // only the cross-file repeat is left
+  });
+
+  it("removes a list item with its continuation lines, and keeps a repeat a disable comment silences", async () => {
+    const text = [
+      "- Prefer composition over inheritance in services", // 1
+      "  and in UI components alike.", // 2
+      "", // 3
+      "Other text that is long enough to compare.", // 4
+      "- Prefer composition over inheritance in services", // 5
+      "  and in UI components alike.", // 6
+      "<!-- ctxmedic-disable-next-line WARN_REPEATED_INSTRUCTION -- on purpose -->", // 7
+      "Other text that is long enough to compare.", // 8
+      "Other text that is long enough to compare.", // 9
+    ].join("\n");
+    const root = project({ "CLAUDE.md": text });
+    const found = await repeats(root);
+    expect(found.map((f) => f.line)).toEqual([5, 9]);
+    expect(found[0]!.fix!.title).toBe("Remove 2 repeated instructions from CLAUDE.md");
+    await applyFix(found[0]!.fix!, { root, force: true });
+    expect(fs.readFileSync(path.join(root, "CLAUDE.md"), "utf8")).toBe([1, 2, 3, 4, 7, 8].map((n) => text.split("\n")[n - 1]).join("\n"));
+  });
+
+  it("honors minChars, compares global files without fixing them, and masks secrets in the preview", async () => {
+    const line = "- Use the staging key sk-ant-api03-" + "a1B2c3D4".repeat(5) + " for tests";
+    fs.mkdirSync(path.join(process.env.CTXMEDIC_HOME!, ".claude"), { recursive: true });
+    fs.writeFileSync(path.join(process.env.CTXMEDIC_HOME!, ".claude/CLAUDE.md"), `${line}\n`);
+    const root = project({ "CLAUDE.md": `${line}\n- Short rule here\n- Short rule here\n` });
+    const found = await repeats(root, true);
+    expect(found.map((f) => [f.files, f.line])).toEqual([[["CLAUDE.md", "~/.claude/CLAUDE.md"], 1]]);
+    expect(JSON.stringify(found)).not.toContain("a1B2c3D4a1B2c3D4");
+    const strict = project({ "CLAUDE.md": "- Short rule here\n- Short rule here\n", "ctxmedic.config.json": JSON.stringify({ extends: "ctxmedic:strict" }) });
+    expect((await repeats(strict)).map((f) => f.line)).toEqual([2]);
+    fs.rmSync(path.join(process.env.CTXMEDIC_HOME!, ".claude"), { recursive: true });
+  });
+});

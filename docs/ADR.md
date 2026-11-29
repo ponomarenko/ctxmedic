@@ -312,3 +312,32 @@ no-network promise (ADR-008) cannot cover. So:
 Options for rules of a plugin that is not loaded are kept unchecked (they do
 not run), so a run without `--plugins` does not fail on a config written for
 one. Presets from plugins (`extends`) are left for later.
+
+## ADR-028 One Markdown segmenter for content rules
+Content rules (v0.5) read what instruction files say, so they must agree on
+what is code, a comment, a heading or a list item. `segment()`
+(`packages/core/src/instructions.ts`) types every line (`frontmatter`,
+`heading`, `bullet`, `continuation`, `text`, `quote`, `table`, `fence`, `code`,
+`comment`, `hr`, `blank`), records the heading path above it, and groups list
+items with their continuation lines into instruction items.
+`WARN_STALE_REFERENCE` and `WARN_REPEATED_INSTRUCTION` use it; the next content
+rules (#64-#67) build on it.
+
+- **A small hand-written subset, not a Markdown library.** The rules need line
+  numbers and line types, not an AST; a parser such as `remark` adds a
+  dependency tree for little gain. Known gaps: setext headings and indented code
+  blocks are read as text. Swap in a parser when a rule needs nesting.
+- **CommonMark where it matters.** A fence closes only with the same character
+  and at least the same length; lazy lines right after a list item continue it.
+  For duplicate detection this errs towards merging lines (a missed repeat),
+  never towards a false one.
+
+`WARN_REPEATED_INSTRUCTION` (#63) compares items, after `normalizeInstruction`
+(case, spacing, bold markers, trailing punctuation), in the files one harness
+loads at session start (the startup load, minus skills). Exact matches only:
+near-matches are semantic judgment and stay in `consult --ai` (#69). The
+auto-fix deletes later repeats inside one project file and keeps lines a
+line-level disable comment silences; the rule reads those comments itself, so
+`ctxmedic-disable` parsing moved to `directives.ts` to keep rules free of an
+import cycle with `config.ts`. Repeats across files are reported, never fixed:
+which file should keep the rule is the user's call.

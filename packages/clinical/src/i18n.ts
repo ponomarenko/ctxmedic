@@ -115,7 +115,7 @@ const en: Messages = {
         `${f.files[0]}:${f.line} silences ${(d(f, "ids") ?? []).join(", ") || "every rule"}, but nothing there needed it. A stale disable hides the next real problem.`,
       action: (f) => `Delete the ctxmedic-disable comment on line ${f.line} of ${f.files[0]}.`,
     },
-WARN_STALE_REFERENCE: {
+    WARN_STALE_REFERENCE: {
       name: "Phantom Limb",
       prognosis: (f) =>
         d(f, "kind") === "script"
@@ -126,7 +126,18 @@ WARN_STALE_REFERENCE: {
           ? `Update or delete the "${d(f, "reference")}" command on line ${f.line} of ${f.files[0]}.`
           : `Point line ${f.line} of ${f.files[0]} at the file's new path, or delete the reference.`,
     },
-        FIN_BLOAT_IGNORE: {
+    WARN_REPEATED_INSTRUCTION: {
+      name: "Echolalia",
+      prognosis: (f) =>
+        `${n(d(f, "wastedTokens"))} tokens restate an instruction ${d(f, "harness")} already loads. Edit one copy and not the other, and the agent gets two versions of the rule.`,
+      action: (f) =>
+        f.fix
+          ? `Delete line ${f.line} of ${f.files[0]}; \`ctxmedic treat\` removes every repeat inside the file at once.`
+          : d(f, "sameFile")
+            ? `Delete line ${f.line} of ${f.files[0]}, the repeat of line ${String(d(f, "first")).split(":").pop()}.`
+            : `Keep the instruction in one place: delete line ${f.line} of ${f.files[0]} or ${d(f, "first")}.`,
+    },
+    FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",
       prognosis: (f) => `${d(f, "harness")} indexes build output and lockfiles. Search results fill with junk and retrieval burns tokens.`,
       action: (f) => `Create ${d(f, "ignoreFile")} with the standard exclusions.`,

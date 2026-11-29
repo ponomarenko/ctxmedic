@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import picomatch from "picomatch";
 import { z } from "zod";
+import { directivesIn, type Directive } from "./directives.js";
 import { PRESET_NAMES, PRESETS } from "./presets.js";
 import { allRuleMeta, type Rule } from "./rules/index.js";
 import { EXTERNAL_RULE_ID, RuleId, Severity, type Finding, type ScannedFile } from "./schema.js";
@@ -149,33 +150,6 @@ export function configHash(c: CtxmedicConfig): string {
   if (!Object.keys(c.rules).length && !c.ignores.length) return "";
   const rulesSorted = Object.fromEntries(Object.entries(c.rules).sort(([a], [b]) => a.localeCompare(b)));
   return crypto.createHash("sha256").update(JSON.stringify([rulesSorted, c.ignores])).digest("hex").slice(0, 12);
-}
-
-// `ctxmedic-disable`, `ctxmedic-disable-line` or `ctxmedic-disable-next-line`; the lookahead keeps the plain
-// form from matching the line forms.
-const DIRECTIVE = /<!--\s*ctxmedic-disable(-next-line|-line)?(?!\w|-(?!->))([\s\S]*?)-->/g;
-
-export interface Directive {
-  kind: "file" | "line" | "next-line";
-  /** Rule ids; empty means every rule. */
-  ids: Set<string>;
-  /** 1-based line of the comment. */
-  line: number;
-  /** The line a line-level directive covers. */
-  target?: number;
-}
-
-const lineAt = (text: string, i: number) => text.slice(0, i).split("\n").length;
-
-/** Every disable comment in a file, with the lines it covers. */
-export function directivesIn(text: string): Directive[] {
-  return [...text.matchAll(DIRECTIVE)].map((m) => {
-    const kind = m[1] === "-next-line" ? "next-line" : m[1] === "-line" ? "line" : "file";
-    const line = lineAt(text, m.index!);
-    const ids = new Set(m[2]!.split("--")[0]!.split(/[\s,]+/).filter(Boolean));
-    const target = kind === "line" ? line : kind === "next-line" ? lineAt(text, m.index! + m[0].length) + 1 : undefined;
-    return { kind, ids, line, target };
-  });
 }
 
 /** Rule ids a file disables with `<!-- ctxmedic-disable [IDS] [-- reason] -->`; "*" means every rule. */

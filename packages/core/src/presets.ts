@@ -14,6 +14,7 @@ export const PRESETS: Record<PresetName, { rules: Partial<Record<RuleId, RuleEnt
     rules: {
       WARN_CONTEXT_BLOAT: ["on", { tokens: 2000 }],
       WARN_DUPLICATE_RULES: ["on", { similarity: 0.6 }],
+      WARN_REPEATED_INSTRUCTION: ["on", { minChars: 12 }],
       INFO_UNSUPPORTED_SYNTAX: "warning",
       INFO_UNUSED_DISABLE: "warning",
       FIN_CONTEXT_SNOWBALL: ["on", { steps: 25 }],
