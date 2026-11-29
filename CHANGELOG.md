@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/ponomarenko/ctxmedic/compare/v0.16.0...v0.17.0) (2026-11-29)
+
+
+### Features
+
+* **core:** WARN_TOOLCHAIN_OVERLAP flags instructions that restate or contradict the toolchain ([#129](https://github.com/ponomarenko/ctxmedic/issues/129)) ([591461a](https://github.com/ponomarenko/ctxmedic/commit/591461a3a2da82a7d04e8e9b9fafaa3c4c639e67))
+
 ## [0.16.0](https://github.com/ponomarenko/ctxmedic/compare/v0.15.0...v0.16.0) (2026-11-29)
 
 
