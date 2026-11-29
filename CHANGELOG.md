@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.0](https://github.com/ponomarenko/ctxmedic/compare/v0.13.0...v0.14.0) (2026-11-29)
+
+
+### Features
+
+* **core:** INFO_NO_EFFECT_INSTRUCTION flags instructions with nothing to act on ([#124](https://github.com/ponomarenko/ctxmedic/issues/124)) ([d7655f7](https://github.com/ponomarenko/ctxmedic/commit/d7655f7dce6e0a4fe6168bf0051711f184f4d120))
+* **core:** WARN_REPEATED_INSTRUCTION flags repeats within a harness ([#122](https://github.com/ponomarenko/ctxmedic/issues/122)) ([b206b18](https://github.com/ponomarenko/ctxmedic/commit/b206b1849747a7f461f8e5cc9d8bfe8fcfa9dc5c))
+
 ## [0.13.0](https://github.com/ponomarenko/ctxmedic/compare/v0.12.0...v0.13.0) (2026-11-26)
 
 
