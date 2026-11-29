@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/ponomarenko/ctxmedic/compare/v0.14.0...v0.15.0) (2026-11-29)
+
+
+### Features
+
+* **core:** token budget by section type, with checkup --tokens and a UI tab ([#125](https://github.com/ponomarenko/ctxmedic/issues/125)) ([21f65cf](https://github.com/ponomarenko/ctxmedic/commit/21f65cfeb5cae919c9731ce9e8478e7a848fc5c6))
+
 ## [0.14.0](https://github.com/ponomarenko/ctxmedic/compare/v0.13.0...v0.14.0) (2026-11-29)
 
 
