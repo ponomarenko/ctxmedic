@@ -48,7 +48,7 @@ Check what instruction files say, not only how big they are. Only deterministic
 checks become rules; semantic judgment stays in `consult --ai`.
 
 - [x] Stale references: file paths and commands in instruction text that no longer exist (#61)
-- [ ] Toolchain overlap: instructions that restate settings already enforced by ESLint, Prettier, Biome or EditorConfig (#62)
+- [x] Toolchain overlap: instructions that restate settings already enforced by ESLint, Prettier, Biome or EditorConfig (#62)
 - [x] Duplicate instructions inside one file and across files loaded by the same harness (#63)
 - [ ] Off-stack instructions: rules for languages or frameworks the project does not use (#64)
 - [ ] Path-specific instructions written as global (suggest scoped rule files) (#65)
