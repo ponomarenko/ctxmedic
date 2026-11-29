@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import picomatch from "picomatch";
 import { z } from "zod";
+import { segment } from "../instructions.js";
 import type { Finding } from "../schema.js";
 import { docsUrl, type Rule } from "./types.js";
 
@@ -12,7 +13,6 @@ const Options = z.object({
   commands: z.boolean().default(true),
 });
 
-const FENCE = /^\s*(```|~~~)/;
 const INLINE = /`([^`\n]+)`/g;
 const LINK = /\[[^\]\n]*\]\(([^)\s]+)\)/g;
 const IMPORT = /^@([~\w./-]+\.\w+)\s*$/; // Claude Code `@path` import on its own line
@@ -34,13 +34,11 @@ function pathLike(ref: string): boolean {
 export function staleReferences(text: string, exists: (ref: string) => boolean, scripts: Set<string> | null): { line: number; ref: string; kind: "path" | "script" }[] {
   const out: { line: number; ref: string; kind: "path" | "script" }[] = [];
   const seen = new Set<string>();
-  let fenced = false;
-  text.split("\n").forEach((raw, i) => {
-    const line = i + 1;
-    if (FENCE.test(raw)) return void (fenced = !fenced);
+  for (const { line, raw, kind } of segment(text).lines) {
+    if (kind === "fence") continue;
     if (scripts)
       for (const m of raw.matchAll(RUN)) if (!scripts.has(m[1]!) && !seen.has(`s:${m[1]}`)) seen.add(`s:${m[1]}`), out.push({ line, ref: m[1]!, kind: "script" });
-    if (fenced) return; // paths in code blocks are mostly examples
+    if (kind === "code") continue; // paths in code blocks are mostly examples
     const refs = [...raw.matchAll(INLINE)].map((m) => m[1]!.trim()).concat([...raw.matchAll(LINK)].map((m) => m[1]!.split("#")[0]!));
     const imp = IMPORT.exec(raw.trim());
     if (imp) refs.push(imp[1]!);
@@ -49,7 +47,7 @@ export function staleReferences(text: string, exists: (ref: string) => boolean, 
       seen.add(`p:${ref}`);
       out.push({ line, ref, kind: "path" });
     }
-  });
+  }
   return out;
 }
 
