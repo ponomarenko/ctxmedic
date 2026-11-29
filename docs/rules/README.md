@@ -19,6 +19,7 @@ Rules with `FIN_` read your local session logs; the others read config files.
 | [`WARN_SKILL_BUDGET`](WARN_SKILL_BUDGET.md) | Keep skill bodies small and skill descriptions distinct | `suggestion` |  | ✔ |
 | [`WARN_TOOLCHAIN_OVERLAP`](WARN_TOOLCHAIN_OVERLAP.md) | Leave formatting and lint rules to the tools that enforce them | `suggestion` |  | ✔ |
 | [`INFO_OFF_STACK_INSTRUCTION`](INFO_OFF_STACK_INSTRUCTION.md) | Drop instructions about languages and frameworks the project does not use | `suggestion` |  | ✔ |
+| [`INFO_PATH_SCOPED_INSTRUCTION`](INFO_PATH_SCOPED_INSTRUCTION.md) | Move instructions for one folder into that harness's folder-scoped rules | `suggestion` |  | ✔ |
 | [`FIN_BLOAT_IGNORE`](FIN_BLOAT_IGNORE.md) | Keep build output and lockfiles out of the AI index with an ignore file | `suggestion` | ✔ |  |
 | [`FIN_UNUSED_MCP`](FIN_UNUSED_MCP.md) | Remove MCP servers that are never called | `suggestion` |  | ✔ |
 | [`FIN_MODEL_OVERKILL`](FIN_MODEL_OVERKILL.md) | Route one-shot tasks to a cheaper model | `suggestion` |  | ✔ |

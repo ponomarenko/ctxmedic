@@ -470,3 +470,27 @@ frameworks the project does not use.
   raises the rule to a warning; `allow` exempts technologies by label.
 - **Reusable for #65.** Path-specific instructions need the same manifest and
   folder knowledge; `detectStack` is exported for that.
+
+## ADR-034 Path-scoped instructions: scope phrases, folder headings, profile targets
+`INFO_PATH_SCOPED_INSTRUCTION` (#65) reports lines in root-level instruction
+files that apply to one folder, and suggests where each harness would scope
+them.
+
+- **Harness profiles carry the target.** `HarnessProfile.scopedRules` (`file`,
+  optional `frontmatter`, with `{dir}` and `{name}` placeholders) says where a
+  harness keeps folder-scoped instructions: nested `CLAUDE.md` and `AGENTS.md`
+  for Claude Code and Codex, glob rule files for Cursor, Windsurf and Copilot.
+  OpenCode and Cline have no entry: we only list mechanisms we can vouch for,
+  and the card then says no scoped location is known.
+- **Scope = the opening words.** An instruction is scoped when it opens with a
+  scope phrase ("In X,", "When working in X:", "Files under X") naming an
+  existing folder written as a path (slash or backticks). "Tests live in X"
+  describes the layout and is not reported; a bare word ("in docs") never
+  matches, so case-insensitive file systems cannot turn "## Docs" into a
+  folder. A heading that is a folder scopes its whole section, reported once.
+- **Only root instruction files.** They load everywhere. Rule files with globs
+  are already scoped; nested instruction files are already where the advice
+  points.
+- **No auto-fix yet.** Moving a line means creating up to five files with the
+  right frontmatter and deciding which harnesses the project still uses. The
+  finding carries every target, so a later fix can build on it.

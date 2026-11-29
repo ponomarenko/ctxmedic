@@ -179,6 +179,15 @@ const en: Messages = {
       action: (f) =>
         `Delete line ${f.line} of ${f.files[0]}, or rewrite it for this project's stack. If the project really uses ${d(f, "technologies")}, declare it in a manifest or add it to this rule's "allow" option.`,
     },
+    INFO_PATH_SCOPED_INSTRUCTION: {
+      name: "Misplaced Dose",
+      prognosis: (f) =>
+        `${n(d(f, "tokens"))} tokens about ${d(f, "folder")}/ load in every session, also when the agent works elsewhere, and dilute the rules that apply there.`,
+      action: (f) =>
+        d(f, "targets")
+          ? `Move ${d(f, "kind") === "section" ? "the section" : "the line"} at ${f.files[0]}:${f.line} into the folder-scoped file of each harness: ${d(f, "targets")}.`
+          : `Move ${d(f, "kind") === "section" ? "the section" : "the line"} at ${f.files[0]}:${f.line} into a file that loads only for ${d(f, "folder")}/; this harness has no folder-scoped rules ctxmedic knows of.`,
+    },
     FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",
       prognosis: (f) => `${d(f, "harness")} indexes build output and lockfiles. Search results fill with junk and retrieval burns tokens.`,

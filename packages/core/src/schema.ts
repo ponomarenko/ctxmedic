@@ -18,6 +18,7 @@ export const BuiltinRuleId = z.enum([
   "WARN_SKILL_BUDGET",
   "WARN_TOOLCHAIN_OVERLAP",
   "INFO_OFF_STACK_INSTRUCTION",
+  "INFO_PATH_SCOPED_INSTRUCTION",
   "FIN_BLOAT_IGNORE",
   "FIN_UNUSED_MCP",
   "FIN_MODEL_OVERKILL",
@@ -107,6 +108,12 @@ export const HarnessProfile = z.object({
   syntax: z.array(z.string()).default([]),
   ignoreFile: z.string().optional(),
   logs: z.array(z.string()).default([]),
+  /**
+   * Where this harness keeps instructions for one folder, so they load only when the agent works there (#65).
+   * `{dir}` is the folder (`packages/ui`), `{name}` a file-safe form of it (`packages-ui`). Absent when the
+   * harness has no folder-scoped instructions, or none we can vouch for.
+   */
+  scopedRules: z.object({ file: z.string(), frontmatter: z.string().optional() }).optional(),
 });
 export type HarnessProfile = z.infer<typeof HarnessProfile>;
 

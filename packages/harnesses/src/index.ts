@@ -16,6 +16,8 @@ export const harnesses: HarnessProfile[] = [
     },
     syntax: ["@import"],
     logs: ["~/.claude/projects/**/*.jsonl"],
+    // Nested CLAUDE.md files load when Claude works with files in that folder.
+    scopedRules: { file: "{dir}/CLAUDE.md" },
   }),
   p({
     id: "cursor",
@@ -28,6 +30,7 @@ export const harnesses: HarnessProfile[] = [
     },
     syntax: ["alwaysApply", "globs", "description"],
     ignoreFile: ".cursorignore",
+    scopedRules: { file: ".cursor/rules/{name}.mdc", frontmatter: "globs: {dir}/**\nalwaysApply: false" },
     logs: ["~/.cursor/projects/*/agent-transcripts/*.jsonl"],
   }),
   p({
@@ -41,6 +44,7 @@ export const harnesses: HarnessProfile[] = [
     },
     syntax: ["trigger", "globs", "description"],
     ignoreFile: ".codeiumignore",
+    scopedRules: { file: ".windsurf/rules/{name}.md", frontmatter: "trigger: glob\nglobs: {dir}/**" },
   }),
   p({
     id: "codex",
@@ -52,6 +56,8 @@ export const harnesses: HarnessProfile[] = [
     },
     syntax: [],
     logs: ["~/.codex/sessions/**/rollout-*.jsonl"],
+    // AGENTS.md convention: the file nearest to the edited code applies, nested files extend the root one.
+    scopedRules: { file: "{dir}/AGENTS.md" },
   }),
   p({
     id: "opencode",
@@ -73,6 +79,7 @@ export const harnesses: HarnessProfile[] = [
       mcp: { project: [".vscode/mcp.json"] },
     },
     syntax: ["applyTo"],
+    scopedRules: { file: ".github/instructions/{name}.instructions.md", frontmatter: 'applyTo: "{dir}/**"' },
   }),
   p({
     id: "cline",

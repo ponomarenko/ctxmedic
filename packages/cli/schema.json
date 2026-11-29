@@ -558,6 +558,54 @@
           ],
           "description": "Drop instructions about languages and frameworks the project does not use. https://github.com/ponomarenko/ctxmedic/blob/main/docs/rules/INFO_OFF_STACK_INSTRUCTION.md"
         },
+        "INFO_PATH_SCOPED_INSTRUCTION": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RuleLevel"
+            },
+            {
+              "type": "array",
+              "items": [
+                {
+                  "$ref": "#/definitions/RuleLevel"
+                }
+              ],
+              "additionalItems": false,
+              "minItems": 1,
+              "maxItems": 1
+            },
+            {
+              "type": "array",
+              "items": [
+                {
+                  "$ref": "#/definitions/RuleLevel"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "minTokens": {
+                      "default": 0,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "ignore": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ],
+              "additionalItems": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ],
+          "description": "Move instructions for one folder into that harness's folder-scoped rules. https://github.com/ponomarenko/ctxmedic/blob/main/docs/rules/INFO_PATH_SCOPED_INSTRUCTION.md"
+        },
         "INFO_UNUSED_DISABLE": {
           "anyOf": [
             {

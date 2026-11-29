@@ -8,6 +8,7 @@ import { skillBudget } from "./skillBudget.js";
 import { skills } from "./skills.js";
 import { noEffectInstruction } from "./noEffectInstruction.js";
 import { offStackInstruction } from "./offStackInstruction.js";
+import { pathScopedInstruction } from "./pathScopedInstruction.js";
 import { repeatedInstruction } from "./repeatedInstruction.js";
 import { staleReference } from "./staleReference.js";
 import { syntax } from "./syntax.js";
@@ -20,10 +21,11 @@ export * from "./finopsMeta.js";
 export { similarity, wordSimilarity } from "./duplicates.js";
 export { toolchainClaims, type Claim } from "./toolchainOverlap.js";
 export { STACK_TECHNOLOGIES, stackMentions } from "./offStackInstruction.js";
+export { scopeOf, scopedTargets } from "./pathScopedInstruction.js";
 export { staleReferences } from "./staleReference.js";
 export { NO_EFFECT_ADJECTIVES, NO_EFFECT_PHRASES, noEffectPhrase } from "./noEffectInstruction.js";
 
-export const rules: Rule[] = [brokenLink, contextBloat, duplicates, skills, secretLeak, syntax, bloatIgnore, staleReference, repeatedInstruction, noEffectInstruction, skillBudget, toolchainOverlap, offStackInstruction];
+export const rules: Rule[] = [brokenLink, contextBloat, duplicates, skills, secretLeak, syntax, bloatIgnore, staleReference, repeatedInstruction, noEffectInstruction, skillBudget, toolchainOverlap, offStackInstruction, pathScopedInstruction];
 
 /** Reported by `applyConfig`, not by a check of its own, so it has meta but no `Rule` object. */
 export const unusedDisableMeta: RuleMeta = {
