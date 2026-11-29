@@ -10,16 +10,18 @@ import { noEffectInstruction } from "./noEffectInstruction.js";
 import { repeatedInstruction } from "./repeatedInstruction.js";
 import { staleReference } from "./staleReference.js";
 import { syntax } from "./syntax.js";
+import { toolchainOverlap } from "./toolchainOverlap.js";
 import { finopsMeta } from "./finopsMeta.js";
 import { docsUrl, type Rule, type RuleContext, type RuleMeta } from "./types.js";
 
 export * from "./types.js";
 export * from "./finopsMeta.js";
 export { similarity, wordSimilarity } from "./duplicates.js";
+export { toolchainClaims, type Claim } from "./toolchainOverlap.js";
 export { staleReferences } from "./staleReference.js";
 export { NO_EFFECT_ADJECTIVES, NO_EFFECT_PHRASES, noEffectPhrase } from "./noEffectInstruction.js";
 
-export const rules: Rule[] = [brokenLink, contextBloat, duplicates, skills, secretLeak, syntax, bloatIgnore, staleReference, repeatedInstruction, noEffectInstruction, skillBudget];
+export const rules: Rule[] = [brokenLink, contextBloat, duplicates, skills, secretLeak, syntax, bloatIgnore, staleReference, repeatedInstruction, noEffectInstruction, skillBudget, toolchainOverlap];
 
 /** Reported by `applyConfig`, not by a check of its own, so it has meta but no `Rule` object. */
 export const unusedDisableMeta: RuleMeta = {

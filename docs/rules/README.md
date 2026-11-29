@@ -17,6 +17,7 @@ Rules with `FIN_` read your local session logs; the others read config files.
 | [`WARN_REPEATED_INSTRUCTION`](WARN_REPEATED_INSTRUCTION.md) | Do not repeat an instruction in the files a harness loads together | `suggestion` | ✔ | ✔ |
 | [`INFO_NO_EFFECT_INSTRUCTION`](INFO_NO_EFFECT_INSTRUCTION.md) | Replace instructions the agent cannot act on with concrete, checkable ones | `suggestion` |  | ✔ |
 | [`WARN_SKILL_BUDGET`](WARN_SKILL_BUDGET.md) | Keep skill bodies small and skill descriptions distinct | `suggestion` |  | ✔ |
+| [`WARN_TOOLCHAIN_OVERLAP`](WARN_TOOLCHAIN_OVERLAP.md) | Leave formatting and lint rules to the tools that enforce them | `suggestion` |  | ✔ |
 | [`FIN_BLOAT_IGNORE`](FIN_BLOAT_IGNORE.md) | Keep build output and lockfiles out of the AI index with an ignore file | `suggestion` | ✔ |  |
 | [`FIN_UNUSED_MCP`](FIN_UNUSED_MCP.md) | Remove MCP servers that are never called | `suggestion` |  | ✔ |
 | [`FIN_MODEL_OVERKILL`](FIN_MODEL_OVERKILL.md) | Route one-shot tasks to a cheaper model | `suggestion` |  | ✔ |

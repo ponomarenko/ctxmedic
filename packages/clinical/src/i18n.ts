@@ -161,6 +161,17 @@ const en: Messages = {
           ? `Merge the two skills, or rewrite their descriptions so each names its own trigger: ${f.files.join(" and ")}.`
           : `Split ${f.files[0]} under ${n(d(f, "threshold"))} tokens: keep a short summary in SKILL.md and move details into reference files it links to.`,
     },
+    WARN_TOOLCHAIN_OVERLAP: {
+      name: "Double Prescription",
+      prognosis: (f) =>
+        d(f, "kind") === "contradiction"
+          ? `The instruction says ${d(f, "claimed")}, the toolchain enforces ${d(f, "enforced")}. The agent writes one style and the formatter or linter rewrites or rejects it, every time.`
+          : `${n(d(f, "tokens"))} tokens in every session repeat what ${d(f, "enforcedBy")} already enforces. The tool is the source of truth; the copy can only drift from it.`,
+      action: (f) =>
+        d(f, "kind") === "contradiction"
+          ? `Fix line ${f.line} of ${f.files[0]} to match ${d(f, "enforcedBy")}, or change the config if the instruction is right. Better: delete the line and let the tool decide.`
+          : `Delete line ${f.line} of ${f.files[0]}; if the agent needs a hint, say "run the formatter" once instead of listing its settings.`,
+    },
     FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",
       prognosis: (f) => `${d(f, "harness")} indexes build output and lockfiles. Search results fill with junk and retrieval burns tokens.`,

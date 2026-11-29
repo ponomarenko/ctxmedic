@@ -477,6 +477,45 @@
           ],
           "description": "Keep skill bodies small and skill descriptions distinct. https://github.com/ponomarenko/ctxmedic/blob/main/docs/rules/WARN_SKILL_BUDGET.md"
         },
+        "WARN_TOOLCHAIN_OVERLAP": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RuleLevel"
+            },
+            {
+              "type": "array",
+              "items": [
+                {
+                  "$ref": "#/definitions/RuleLevel"
+                }
+              ],
+              "additionalItems": false,
+              "minItems": 1,
+              "maxItems": 1
+            },
+            {
+              "type": "array",
+              "items": [
+                {
+                  "$ref": "#/definitions/RuleLevel"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "redundant": {
+                      "default": true,
+                      "type": "boolean"
+                    }
+                  }
+                }
+              ],
+              "additionalItems": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ],
+          "description": "Leave formatting and lint rules to the tools that enforce them. https://github.com/ponomarenko/ctxmedic/blob/main/docs/rules/WARN_TOOLCHAIN_OVERLAP.md"
+        },
         "INFO_UNUSED_DISABLE": {
           "anyOf": [
             {

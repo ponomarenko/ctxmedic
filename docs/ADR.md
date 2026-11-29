@@ -417,3 +417,29 @@ overlap. Both go into a new rule, `WARN_SKILL_BUDGET`, not into
   topic-neighbours at most 0.22; the default threshold is 0.35 (0.25 strict).
   Only pairs one harness loads are compared. Semantic overlap with different
   words stays with `consult --ai` (#69).
+
+## ADR-032 Toolchain overlap: static config reads, word-level claims
+`WARN_TOOLCHAIN_OVERLAP` (#62) compares instructions with what Prettier,
+Biome, ESLint and EditorConfig enforce.
+
+- **Never run project code.** Only JSON, JSONC, YAML, TOML and INI configs are
+  read (`packages/core/src/toolchain.ts`). JS configs (`eslint.config.js`,
+  `prettier.config.js`) are skipped, marked as a `shortcut:`; reading them
+  would mean `import()` of project code, against the privacy promise
+  (ADR-008) and for the same reason a JS ctxmedic config was rejected
+  (ADR-020). A static AST read is the upgrade path. ESLint flat config is
+  therefore not read yet.
+- **Normalized facts.** Every tool maps to the same seven settings (quotes,
+  semicolons, indent, line width, trailing commas, `no-var`, `prefer-const`),
+  so tools compare with instructions and with each other. Unset formatter
+  options count as the tool's default: Prettier enforces double quotes when
+  `singleQuote` is missing. The root config stands for the project; nested
+  configs and overrides are ignored. When tools disagree, formatters win
+  (Prettier, Biome, then ESLint, then EditorConfig).
+- **Claims need a value.** Instructions are read word by word (no regexes over
+  user text): "use double quotes" is a claim, "semicolons are handled by
+  Prettier" is not. Lines that name another language are skipped, since JS
+  formatter settings do not reach JSON, YAML or CSS.
+- **Graded findings.** A contradiction is a warning, a restatement is info; the
+  `redundant` option turns restatements off. No auto-fix: a line often holds
+  more than one instruction.
