@@ -172,6 +172,13 @@ const en: Messages = {
           ? `Fix line ${f.line} of ${f.files[0]} to match ${d(f, "enforcedBy")}, or change the config if the instruction is right. Better: delete the line and let the tool decide.`
           : `Delete line ${f.line} of ${f.files[0]}; if the agent needs a hint, say "run the formatter" once instead of listing its settings.`,
     },
+    INFO_OFF_STACK_INSTRUCTION: {
+      name: "Transplant Rejection",
+      prognosis: (f) =>
+        `${n(d(f, "tokens"))} tokens in every session for ${d(f, "technologies")}, which no manifest of this project declares. Copied from another project, the line confuses the agent or makes it reach for the wrong tool.`,
+      action: (f) =>
+        `Delete line ${f.line} of ${f.files[0]}, or rewrite it for this project's stack. If the project really uses ${d(f, "technologies")}, declare it in a manifest or add it to this rule's "allow" option.`,
+    },
     FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",
       prognosis: (f) => `${d(f, "harness")} indexes build output and lockfiles. Search results fill with junk and retrieval burns tokens.`,

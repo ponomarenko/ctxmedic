@@ -443,3 +443,30 @@ Biome, ESLint and EditorConfig enforce.
 - **Graded findings.** A contradiction is a warning, a restatement is info; the
   `redundant` option turns restatements off. No auto-fix: a line often holds
   more than one instruction.
+
+## ADR-033 Off-stack instructions: declared dependencies, precision first
+`INFO_OFF_STACK_INSTRUCTION` (#64) reports instructions about languages or
+frameworks the project does not use.
+
+- **Stack = declared dependencies.** `detectStack()` (`packages/core/src/stack.ts`)
+  reads manifests (`package.json`, `pyproject.toml`, `requirements*.txt`,
+  `Pipfile`, `go.mod`, `Cargo.toml`, `Gemfile`, `composer.json`; JVM build
+  files for presence) from the root and up to three levels below it, so a
+  monorepo counts a technology any workspace uses. Lockfiles and source file
+  extensions are not used: declared dependencies are what instructions talk
+  about, and a stray `.py` script does not make a Python project. The walk
+  skips `node_modules`, build output and hidden folders and stops after 2,000
+  folders (`shortcut:`).
+- **A table, not a classifier.** About 30 technologies with case-sensitive
+  names and the packages that prove them. Ambiguous names ("Go", "Express",
+  "Spring") and English lowercase forms ("rust", "jest") are left out: a
+  missed mention is cheap, a false "you don't use this" erodes trust.
+- **Three guards against false positives.** A line is reported only when
+  every technology it names is absent ("Prefer Vitest over Jest" stays); no
+  manifest means an unknown stack and no findings; an ecosystem whose manifest
+  lists no packages (`setup.py`) does not get its frameworks judged.
+- **Info level, project files only.** Global instruction files serve many
+  projects, so they are not compared with this one's stack. `ctxmedic:strict`
+  raises the rule to a warning; `allow` exempts technologies by label.
+- **Reusable for #65.** Path-specific instructions need the same manifest and
+  folder knowledge; `detectStack` is exported for that.

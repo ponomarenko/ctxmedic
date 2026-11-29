@@ -5,6 +5,7 @@ export * from "./parse.js";
 export * from "./instructions.js";
 export * from "./budget.js";
 export * from "./toolchain.js";
+export * from "./stack.js";
 export * from "./scan.js";
 export * from "./git.js";
 export * from "./vitals.js";

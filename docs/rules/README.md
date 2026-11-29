@@ -18,6 +18,7 @@ Rules with `FIN_` read your local session logs; the others read config files.
 | [`INFO_NO_EFFECT_INSTRUCTION`](INFO_NO_EFFECT_INSTRUCTION.md) | Replace instructions the agent cannot act on with concrete, checkable ones | `suggestion` |  | ✔ |
 | [`WARN_SKILL_BUDGET`](WARN_SKILL_BUDGET.md) | Keep skill bodies small and skill descriptions distinct | `suggestion` |  | ✔ |
 | [`WARN_TOOLCHAIN_OVERLAP`](WARN_TOOLCHAIN_OVERLAP.md) | Leave formatting and lint rules to the tools that enforce them | `suggestion` |  | ✔ |
+| [`INFO_OFF_STACK_INSTRUCTION`](INFO_OFF_STACK_INSTRUCTION.md) | Drop instructions about languages and frameworks the project does not use | `suggestion` |  | ✔ |
 | [`FIN_BLOAT_IGNORE`](FIN_BLOAT_IGNORE.md) | Keep build output and lockfiles out of the AI index with an ignore file | `suggestion` | ✔ |  |
 | [`FIN_UNUSED_MCP`](FIN_UNUSED_MCP.md) | Remove MCP servers that are never called | `suggestion` |  | ✔ |
 | [`FIN_MODEL_OVERKILL`](FIN_MODEL_OVERKILL.md) | Route one-shot tasks to a cheaper model | `suggestion` |  | ✔ |
@@ -120,6 +121,7 @@ critical); a rule given options replaces them. `ignores` add up.
 | `INFO_UNSUPPORTED_SYNTAX` | info | warning |
 | `INFO_UNUSED_DISABLE` | info | warning |
 | `INFO_NO_EFFECT_INSTRUCTION` | info | warning |
+| `INFO_OFF_STACK_INSTRUCTION` | info | warning |
 | `WARN_SKILL_BUDGET` | `tokens: 5000`, `similarity: 0.35` | `tokens: 3000`, `similarity: 0.25` |
 | `FIN_CONTEXT_SNOWBALL` | `steps: 35` | `steps: 25` |
 | `FIN_CACHE_MISS` | `minHitRatio: 0.4` | `minHitRatio: 0.5` |
