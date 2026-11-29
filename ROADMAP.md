@@ -54,7 +54,7 @@ checks become rules; semantic judgment stays in `consult --ai`.
 - [ ] Path-specific instructions written as global (suggest scoped rule files) (#65)
 - [x] No-effect instructions ("write clean code"), info level (#66)
 - [x] Token budget by section type (rules, examples, tables, decoration), with trimmable parts flagged (#67)
-- [ ] Skills: per-skill token budget and overlapping skill triggers (#68)
+- [x] Skills: per-skill token budget and overlapping skill triggers (#68)
 - [ ] `consult --ai`: ask for contradictions and verbose phrasing, with suggested rewrites (#69)
 
 ## v0.6 Session waste
