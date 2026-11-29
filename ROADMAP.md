@@ -21,7 +21,7 @@ More precise numbers, undo for fixes, tests for every entry point.
 - [x] Tests for the CLI and the local API server (#8)
 - [x] `consult --ai`: streaming, timeout and refusal fallback (#9)
 - [x] GitHub Action: ctxmedic CI gate (#12)
-- [ ] Complete `docs/SPEC.md` and reconcile it with the build (#14)
+- [x] Complete `docs/SPEC.md` and reconcile it with the build (#14)
 
 ## v0.3 Web UI
 
@@ -47,7 +47,7 @@ file, levels, options, `ignores`, inline disables, rule `meta` and
 Check what instruction files say, not only how big they are. Only deterministic
 checks become rules; semantic judgment stays in `consult --ai`.
 
-- [ ] Stale references: file paths and commands in instruction text that no longer exist (#61)
+- [x] Stale references: file paths and commands in instruction text that no longer exist (#61)
 - [ ] Toolchain overlap: instructions that restate settings already enforced by ESLint, Prettier, Biome or EditorConfig (#62)
 - [ ] Duplicate instructions inside one file and across files loaded by the same harness (#63)
 - [ ] Off-stack instructions: rules for languages or frameworks the project does not use (#64)
