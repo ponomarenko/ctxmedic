@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/ponomarenko/ctxmedic/compare/v0.17.0...v0.18.0) (2026-11-29)
+
+
+### Features
+
+* **core:** INFO_OFF_STACK_INSTRUCTION flags instructions for a stack the project does not use ([#131](https://github.com/ponomarenko/ctxmedic/issues/131)) ([82e3f27](https://github.com/ponomarenko/ctxmedic/commit/82e3f27bf1ce4cb58982996889619daea969e2ec))
+
 ## [0.17.0](https://github.com/ponomarenko/ctxmedic/compare/v0.16.0...v0.17.0) (2026-11-29)
 
 
