@@ -395,3 +395,25 @@ banners, and emoji or ornaments inside other lines) and `metadata`
 - **Views.** `checkup --tokens` prints a stacked bar, shares and trimmable
   blocks per file; the UI has a Tokens tab. Their strings live in the CLI
   catalog (`clinical/src/i18n.ts`) and the UI catalog (`App.tsx`).
+
+## ADR-031 Skill size and overlap: a rule of its own
+#68 asks for a per-skill size limit and a check for skills whose descriptions
+overlap. Both go into a new rule, `WARN_SKILL_BUDGET`, not into
+`ERR_INVALID_SKILL`:
+
+- **Different question, different level.** `ERR_INVALID_SKILL` (type
+  `problem`) says whether a skill can be discovered at all; a large or
+  overlapping skill works, it just costs more (type `suggestion`). Teams that
+  gate CI on broken skills should not have to gate on size too, and the
+  thresholds need options the validity check does not have.
+- **Size is the body only.** Name and description load at session start and
+  are already in the startup load; the body loads when the skill does. The
+  default limit is 5,000 tokens (3,000 in `ctxmedic:strict`).
+- **Overlap reuses the Jaccard core of `similarity`.** `similarity` (ADR-010)
+  compares line sets, which says nothing about one-line descriptions, so
+  `wordSimilarity` compares content-word sets: lowercase, without trigger
+  boilerplate ("use when the user asks", "skill"), with crude suffix
+  stripping. On sample descriptions, duplicates scored about 0.4 and
+  topic-neighbours at most 0.22; the default threshold is 0.35 (0.25 strict).
+  Only pairs one harness loads are compared. Semantic overlap with different
+  words stays with `consult --ai` (#69).

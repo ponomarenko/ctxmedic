@@ -14,14 +14,34 @@ const norm = (text: string) =>
       .filter((l) => l.length >= 8),
   );
 
-/** Jaccard similarity of normalized line sets (ADR-010). */
-export function similarity(a: string, b: string): number {
-  const A = norm(a);
-  const B = norm(b);
+function jaccard(A: Set<string>, B: Set<string>): number {
   if (!A.size || !B.size) return 0;
   let inter = 0;
   for (const l of A) if (B.has(l)) inter++;
   return inter / (A.size + B.size - inter);
+}
+
+/** Jaccard similarity of normalized line sets (ADR-010). */
+export function similarity(a: string, b: string): number {
+  return jaccard(norm(a), norm(b));
+}
+
+// Words every trigger description uses; they say nothing about what the skill is for.
+const STOPWORDS = new Set(
+  "a an the and or of to in on for with by from at as is are be it its this that these those when whenever use used using user users asks asked ask wants want needs need any some about into via skill skills claude agent request requests task tasks help helps".split(" "),
+);
+
+/** Jaccard similarity of content-word sets, for one-line texts such as skill descriptions (ADR-031). */
+export function wordSimilarity(a: string, b: string): number {
+  const words = (t: string) => new Set(t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOPWORDS.has(w)).map(stem));
+  return jaccard(words(a), words(b));
+}
+
+/** Crude English suffix stripping, so "keywords", "keyword" and "organized", "organize" meet. Stable, not linguistic. */
+function stem(w: string): string {
+  if (w.length <= 4) return w;
+  const s = w.endsWith("ies") ? `${w.slice(0, -3)}y` : w.replace(/(?:ing|ed|s)$/, "").replace(/e$/, "");
+  return s.length >= 3 ? s : w;
 }
 
 const HUB = ".ai/INSTRUCTIONS.md";

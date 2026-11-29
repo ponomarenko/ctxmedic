@@ -150,6 +150,17 @@ const en: Messages = {
       action: (f) =>
         `Replace line ${f.line} of ${f.files[0]} with a concrete, checkable rule that names a tool, a limit or a command (for example "Run pnpm lint before every commit"), or delete it.`,
     },
+    WARN_SKILL_BUDGET: {
+      name: "Skill Hypertrophy",
+      prognosis: (f) =>
+        d(f, "kind") === "overlap"
+          ? `Skills ${d(f, "skills")} compete for the same requests: the agent may pick the wrong one, or load both and pay twice.`
+          : `${n(d(f, "tokens"))} tokens enter the context every time this skill loads, most of them unrelated to the request at hand.`,
+      action: (f) =>
+        d(f, "kind") === "overlap"
+          ? `Merge the two skills, or rewrite their descriptions so each names its own trigger: ${f.files.join(" and ")}.`
+          : `Split ${f.files[0]} under ${n(d(f, "threshold"))} tokens: keep a short summary in SKILL.md and move details into reference files it links to.`,
+    },
     FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",
       prognosis: (f) => `${d(f, "harness")} indexes build output and lockfiles. Search results fill with junk and retrieval burns tokens.`,

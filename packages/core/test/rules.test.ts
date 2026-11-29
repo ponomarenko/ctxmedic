@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyFix, examine, HarnessProfile, findSecrets, noEffectPhrase, redactSecrets, similarity, type Examination } from "@ctxmedic/core";
+import { applyFix, examine, HarnessProfile, findSecrets, noEffectPhrase, redactSecrets, similarity, wordSimilarity, type Examination } from "@ctxmedic/core";
 import { harnesses } from "@ctxmedic/harnesses";
 
 const shared = Array.from({ length: 40 }, (_, i) => `- Always follow coding convention number ${i} carefully.`).join("\n");
@@ -319,5 +319,46 @@ describe("INFO_NO_EFFECT_INSTRUCTION", () => {
     noEffectPhrase("write " + "clean and ".repeat(5000) + "code");
     noEffectPhrase("clean ".repeat(23) + "x");
     expect(performance.now() - start).toBeLessThan(200);
+  });
+});
+
+describe("WARN_SKILL_BUDGET", () => {
+  const skill = (name: string, description: string, body = "Steps go here.") => `---\nname: ${name}\ndescription: ${description}\n---\n${body}\n`;
+  const project = (files: Record<string, string>) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-skills-"));
+    for (const [p, c] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true });
+      fs.writeFileSync(path.join(root, p), c);
+    }
+    return root;
+  };
+  const found = async (root: string) =>
+    (await examine(root, harnesses, { global: false })).findings.filter((f) => f.ruleId === "WARN_SKILL_BUDGET").map((f) => [f.data.kind, f.files]);
+  const big = Array.from({ length: 900 }, (_, i) => `- Step ${i}: check the migration file and its rollback script carefully.`).join("\n");
+
+  it("reports an oversized skill and an overlapping pair, and leaves distinct skills alone", async () => {
+    const root = project({
+      ".claude/skills/migrate/SKILL.md": skill("migrate", "Writes database migrations. Use when the user asks to change the schema.", big),
+      ".claude/skills/cluster/SKILL.md": skill("cluster", "Cluster and organize keywords into topical groups. Use when the user asks to group keywords or build keyword clusters."),
+      ".claude/skills/keywords/SKILL.md": skill("keywords", "Cluster a list of keywords into topical groups mapped to pages, with organized clusters."),
+      ".claude/skills/sql/SKILL.md": skill("sql", "Formats SQL. Use when the user asks to format or lint SQL queries."),
+      ".claude/skills/review/SKILL.md": skill("review", "Reviews pull requests for security issues. Use when asked to review a PR."),
+    });
+    expect(await found(root)).toEqual([
+      ["size", [".claude/skills/migrate/SKILL.md"]],
+      ["overlap", [".claude/skills/cluster/SKILL.md", ".claude/skills/keywords/SKILL.md"]],
+    ]);
+  });
+
+  it("honors its options and the strict preset", async () => {
+    const files = { ".claude/skills/a/SKILL.md": skill("a", "Formats SQL. Use when the user asks to format SQL.", "x ".repeat(4000)) };
+    expect(await found(project(files))).toEqual([]);
+    expect(await found(project({ ...files, "ctxmedic.config.json": JSON.stringify({ extends: "ctxmedic:strict" }) }))).toEqual([["size", [".claude/skills/a/SKILL.md"]]]);
+    expect(await found(project({ ...files, "ctxmedic.config.json": JSON.stringify({ rules: { WARN_SKILL_BUDGET: ["on", { tokens: 100 }] } }) }))).toEqual([["size", [".claude/skills/a/SKILL.md"]]]);
+  });
+
+  it("compares content words, so trigger boilerplate and word forms do not count", () => {
+    expect(wordSimilarity("Use when the user asks to format SQL", "Use when the user asks to review a PR")).toBe(0);
+    expect(wordSimilarity("Organizes keywords", "organize keyword")).toBe(1);
   });
 });
