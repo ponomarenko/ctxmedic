@@ -66,9 +66,10 @@ const program = new Command()
 
 common(program.command("checkup [path]").description("examine AI configs and session logs, print clinical cards"))
   .option("--json", "print the full report as JSON")
-  .action(async (dir: string | undefined, o: Common) => {
+  .option("--tokens", "show where the tokens of each instruction file go, by section type")
+  .action(async (dir: string | undefined, o: Common & { tokens?: boolean }) => {
     const r = await checkup(ctx(dir, o)).catch(fail);
-    console.log(o.json ? JSON.stringify(r, null, 2) : render.report(r));
+    console.log(o.json ? JSON.stringify(r, null, 2) : o.tokens ? `${render.header(r)}\n${render.tokenBudget(r.patient.tokenBudget, r.lang)}\n` : render.report(r));
     // Non-zero exit on critical findings so CI can gate on it.
     if (r.counts.resuscitation > 0) process.exitCode = 1;
   });

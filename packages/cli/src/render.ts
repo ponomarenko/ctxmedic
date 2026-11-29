@@ -1,6 +1,6 @@
 import pc from "picocolors";
 import { DEFAULT_SCAN, messages, t, type ClinicalDiagnosis, type ClinicalReport, type Lang, type Visit } from "@ctxmedic/clinical";
-import type { FinOpsReport, RuleInfo } from "@ctxmedic/core";
+import type { FileBudget, FinOpsReport, RuleInfo, SectionType } from "@ctxmedic/core";
 
 const COLOR = { resuscitation: pc.red, therapy: pc.yellow, preventive: pc.green } as const;
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -115,3 +115,41 @@ export function rules(list: RuleInfo[], lang: Lang, configFile: string): string 
   return [pc.bold(row(c.rule, c.level, c.type, c.fix, c.changed)), ...lines, "", pc.dim(m.rulesHint(configFile))].join("\n");
 }
 
+
+const TYPE_COLOR: Record<SectionType, (s: string) => string> = {
+  rules: pc.green,
+  examples: pc.magenta,
+  tables: pc.cyan,
+  prose: pc.blue,
+  headings: pc.white,
+  decoration: pc.yellow,
+  metadata: pc.gray,
+};
+const BUDGET_BAR = 30;
+
+/** One stacked bar per file, a legend with shares, and the trimmable blocks (`checkup --tokens`, #67). */
+export function tokenBudget(files: FileBudget[], lang: Lang): string {
+  const m = messages(lang).cli;
+  if (!files.length) return pc.dim(m.noTokenBudget);
+  const n = (x: number) => x.toLocaleString("en");
+  const w = Math.min(Math.max(...files.map((f) => f.rel.length)), 48) + 2;
+  const out = [pc.bold(m.tokenBudget), ""];
+  for (const f of files) {
+    const types = (Object.entries(f.byType) as [SectionType, number][]).filter(([, t]) => t > 0).sort((a, b) => b[1] - a[1]);
+    // Whole cells per type, at least one for any type that has tokens, trimmed back to the bar width.
+    const cells = types.map(([t, v]) => [t, Math.max(1, Math.round((v / (f.tokens || 1)) * BUDGET_BAR))] as [SectionType, number]);
+    // Rounding can miss the width by a cell or two: the largest part absorbs the difference.
+    const diff = BUDGET_BAR - cells.reduce((a, [, c]) => a + c, 0);
+    if (cells.length) cells[0]![1] = Math.max(1, cells[0]![1] + diff);
+    let bar = cells.map(([t, c]) => TYPE_COLOR[t]("█".repeat(c))).join("");
+    if (!f.tokens) bar = pc.dim("░".repeat(BUDGET_BAR));
+    out.push(`  ${f.rel.padEnd(w)}${pc.bold(m.tokens(n(f.tokens)).padStart(16))}  ${bar}`);
+    if (types.length) out.push(`  ${" ".repeat(w)}${types.map(([t, v]) => TYPE_COLOR[t](`${m.sectionTypes[t]} ${Math.round((v / f.tokens) * 100)}%`)).join(pc.dim(" · "))}`);
+    if (f.trimmableTokens) {
+      const blocks = f.trimmable.slice(0, 4).map((b) => `${m.sectionTypes[b.type]} ${m.lines(b.start, b.end)} (${n(b.tokens)})`);
+      const more = f.trimmable.length > 4 ? ` +${f.trimmable.length - 4}` : "";
+      out.push(`  ${" ".repeat(w)}${pc.yellow(`✂ ${m.trimmable(n(f.trimmableTokens))}`)}${blocks.length ? pc.dim(`: ${blocks.join(", ")}${more}`) : ""}`);
+    }
+  }
+  return out.join("\n");
+}

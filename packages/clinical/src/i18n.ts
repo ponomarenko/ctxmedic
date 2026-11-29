@@ -1,4 +1,4 @@
-import type { BuiltinRuleId, Finding } from "@ctxmedic/core";
+import type { BuiltinRuleId, Finding, SectionType } from "@ctxmedic/core";
 import { MCP_SCHEMA_TOKENS } from "@ctxmedic/finops";
 import { Lang, type Triage } from "./schema.js";
 
@@ -60,6 +60,12 @@ export interface Messages {
     aiTimeout: (seconds: number) => string;
     goodbye: string;
     cancelled: string;
+    tokenBudget: string;
+    noTokenBudget: string;
+    tokens: (n: string) => string;
+    trimmable: (n: string) => string;
+    lines: (start: number, end: number) => string;
+    sectionTypes: Record<SectionType, string>;
   };
 }
 
@@ -233,6 +239,12 @@ const en: Messages = {
     aiTimeout: (seconds) => `No answer for ${seconds} s. Set CTXMEDIC_AI_TIMEOUT_MS to wait longer.`,
     goodbye: "Get well soon! Follow-up: ctxmedic checkup",
     cancelled: "Cancelled",
+    tokenBudget: "Token budget by section",
+    noTokenBudget: "No instruction, rule or skill files to measure.",
+    tokens: (n) => `${n} tokens`,
+    trimmable: (n) => `${n} tokens trimmable`,
+    lines: (start, end) => (start === end ? `line ${start}` : `lines ${start}-${end}`),
+    sectionTypes: { rules: "rules", examples: "examples", tables: "tables", prose: "prose", headings: "headings", decoration: "decoration", metadata: "metadata" },
   },
 };
 

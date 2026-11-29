@@ -3,6 +3,7 @@ export * from "./paths.js";
 export * from "./tokens.js";
 export * from "./parse.js";
 export * from "./instructions.js";
+export * from "./budget.js";
 export * from "./scan.js";
 export * from "./git.js";
 export * from "./vitals.js";

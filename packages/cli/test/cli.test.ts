@@ -33,6 +33,20 @@ describe("cli", () => {
     expect(ClinicalReport.parse(JSON.parse(r.stdout)).counts.resuscitation).toBe(0);
   });
 
+  it("checkup --tokens shows the budget by section type, and --json carries it", () => {
+    const md = "# Project 🚀\n- Use pnpm, never npm\n\n| a | b |\n|---|---|\n\n---\n";
+    const root = project({ "CLAUDE.md": md });
+    const r = run(["checkup", ".", "--tokens"], root);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("Token budget by section");
+    expect(r.stdout).toMatch(/CLAUDE\.md\s+\d+ tokens/);
+    expect(r.stdout).toMatch(/rules \d+%/);
+    expect(r.stdout).toMatch(/✂ \d+ tokens trimmable: decoration line 7/);
+    const budget = ClinicalReport.parse(JSON.parse(run(["checkup", ".", "--json"], root).stdout)).patient.tokenBudget;
+    expect(budget.map((f) => f.rel)).toEqual(["CLAUDE.md"]);
+    expect(Object.values(budget[0]!.byType).reduce((a, b) => a + b, 0)).toBe(budget[0]!.tokens);
+  });
+
   it("exits 1 on critical findings", () => {
     const key = "sk-ant-api03-" + "a1B2c3D4".repeat(5);
     const root = project({ ".mcp.json": JSON.stringify({ mcpServers: { x: { env: { ANTHROPIC_API_KEY: key } } } }) });

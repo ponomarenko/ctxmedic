@@ -123,12 +123,42 @@ export const ScannedFile = z.object({
 });
 export type ScannedFile = z.infer<typeof ScannedFile>;
 
+/** What a part of an instruction file is, for the token budget (ADR-030). */
+export const SectionType = z.enum(["rules", "examples", "tables", "prose", "headings", "decoration", "metadata"]);
+export type SectionType = z.infer<typeof SectionType>;
+
+/** Consecutive lines of one section type. */
+export const TokenBlock = z.object({
+  type: SectionType,
+  /** 1-based first and last line, inclusive. */
+  start: z.number().int().positive(),
+  end: z.number().int().positive(),
+  tokens: z.number().int().nonnegative(),
+  /** Decoration, and examples longer than the budget's limit: candidates to delete or move out. */
+  trimmable: z.boolean(),
+});
+export type TokenBlock = z.infer<typeof TokenBlock>;
+
+/** Where the tokens of one instruction, rule or skill file go. `byType` sums to `tokens`. */
+export const FileBudget = z.object({
+  rel: z.string(),
+  tokens: z.number().int().nonnegative(),
+  byType: z.record(SectionType, z.number().int().nonnegative()),
+  /** Tokens in trimmable blocks plus inline decoration (emoji, ornaments) inside other lines. */
+  trimmableTokens: z.number().int().nonnegative(),
+  /** Trimmable blocks only, largest first; inline decoration has no block of its own. */
+  trimmable: z.array(TokenBlock),
+});
+export type FileBudget = z.infer<typeof FileBudget>;
+
 export const PatientVitals = z.object({
   root: z.string(),
   scannedAt: z.string(),
   filesScanned: z.number().int(),
   harnesses: z.array(z.string()),
   startupTokens: z.record(z.string(), z.number()),
+  /** Token budget by section type for each instruction, rule and skill file, largest file first. */
+  tokenBudget: z.array(FileBudget).default([]),
 });
 export type PatientVitals = z.infer<typeof PatientVitals>;
 

@@ -366,3 +366,32 @@ concrete lines that use the same words ("Write tests with Vitest").
 - **No auto-fix.** A replacement needs to know the project; the card gives a
   concrete example instead. Semantic vagueness beyond the list stays with
   `consult --ai` (#69).
+
+## ADR-030 Token budget by section type
+The report showed tokens per file; #67 shows where they go inside a file.
+`tokenBudget()` (`packages/core/src/budget.ts`) reads the segmenter (ADR-028)
+and gives each line a section type: `rules` (list items, and text lines that
+read as instructions), `examples` (code blocks, and everything under a heading
+that mentions "example"), `tables`, `prose`, `headings`, `decoration` (rules,
+banners, and emoji or ornaments inside other lines) and `metadata`
+(frontmatter, HTML comments). Blank lines join the block around them.
+
+- **Contract.** `SectionType`, `TokenBlock` and `FileBudget` are Zod schemas;
+  the budget lives in `PatientVitals.tokenBudget`, so `checkup --json`, the API
+  and the UI get it validated, and the history (which stores visits, not
+  vitals) does not grow. One entry per real file: a symlink to a file already
+  listed is skipped.
+- **Sums are exact.** Token counts are not additive: a line counted alone can
+  differ from the same line inside the file. Per-line counts are apportioned
+  to the file's own count with the largest-remainder method, so `byType` sums
+  to `tokens` and the numbers match the rest of the report.
+- **Trimmable** means decoration, and examples over `LONG_EXAMPLE_TOKENS`
+  (150) that are worth moving into a skill or a linked file. It is a
+  measurement, not a rule: no finding, no Health Score change. A rule on top of
+  it (for example "decoration over N tokens") can come later.
+- **Heuristic types.** `rules` vs `prose` uses an English keyword check
+  (marked as a `shortcut:` in code). The split is a guide for trimming, not a
+  billing figure; the file totals stay exact.
+- **Views.** `checkup --tokens` prints a stacked bar, shares and trimmable
+  blocks per file; the UI has a Tokens tab. Their strings live in the CLI
+  catalog (`clinical/src/i18n.ts`) and the UI catalog (`App.tsx`).

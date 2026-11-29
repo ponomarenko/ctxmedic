@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, CircleDollarSign, GitBranch, HeartPulse, Languages, Loader2, RefreshCw, Stethoscope, Wrench } from "lucide-react";
+import { Activity, ChartBar, CircleDollarSign, GitBranch, HeartPulse, Languages, Loader2, RefreshCw, Scissors, Stethoscope, Wrench } from "lucide-react";
 import type { ClinicalDiagnosis, ClinicalReport, Visit } from "@ctxmedic/clinical";
-import type { ConfigGraph } from "@ctxmedic/core";
+import type { ConfigGraph, FileBudget, SectionType } from "@ctxmedic/core";
 import { Graph } from "./Graph";
 
-type Tab = "dashboard" | "diagnoses" | "finops" | "graph";
+type Tab = "dashboard" | "diagnoses" | "tokens" | "finops" | "graph";
 
 const token = new URLSearchParams(location.hash.slice(1)).get("token") ?? "";
 const usd = (n: number) => `$${n.toFixed(2)}`;
 // UI strings per language. To add one, add a catalog here (keys are checked against `en`) and in packages/clinical/src/i18n.ts.
 const L = {
-  en: { dashboard: "Dashboard", diagnoses: "Diagnoses", finops: "FinOps", graph: "Graph", health: "Health Score", savings: "Potential savings", spend: "Spend", runRate: "Run rate", cache: "Cache hit", treat: "Treat", dry: "Preview", trend: "Recovery dynamics", none: "No complaints. The patient is healthy.", noLogs: "No session logs found.", prognosis: "Prognosis", rx: "Prescription", manual: "Manual treatment", model: "Model", cost: "Cost", requests: "Requests", mo: "/mo", estimatedPrice: "≈ model not in the price table: estimated at Sonnet-class rates", loads: "loads", symlink: "symlink", duplicate: "duplicate", broken: "broken link", project: "Project", global: "Global (home folder)" },
+  en: { dashboard: "Dashboard", diagnoses: "Diagnoses", finops: "FinOps", graph: "Graph", health: "Health Score", savings: "Potential savings", spend: "Spend", runRate: "Run rate", cache: "Cache hit", treat: "Treat", dry: "Preview", trend: "Recovery dynamics", none: "No complaints. The patient is healthy.", noLogs: "No session logs found.", prognosis: "Prognosis", rx: "Prescription", manual: "Manual treatment", model: "Model", cost: "Cost", requests: "Requests", mo: "/mo", estimatedPrice: "≈ model not in the price table: estimated at Sonnet-class rates", loads: "loads", symlink: "symlink", duplicate: "duplicate", broken: "broken link", project: "Project", global: "Global (home folder)", tokens: "Tokens", tokenBudget: "Where the tokens go", tokenHint: "Tokens each instruction, rule and skill file costs when loaded, by section type. Trimmable: decoration and long examples.", noBudget: "No instruction, rule or skill files to measure.", trimmable: "trimmable", line: "line", lines: "lines", rules: "rules", examples: "examples", tables: "tables", prose: "prose", headings: "headings", decoration: "decoration", metadata: "metadata" },
 } satisfies Record<string, Record<string, string>>;
 type Lang = keyof typeof L;
 const LANGS = Object.keys(L) as Lang[];
@@ -59,6 +59,54 @@ function Trend({ visits }: { visits: Visit[] }) {
         </circle>
       ))}
     </svg>
+  );
+}
+
+const SECTION_COLOR: Record<SectionType, string> = {
+  rules: "bg-emerald-500",
+  examples: "bg-fuchsia-500",
+  tables: "bg-cyan-500",
+  prose: "bg-sky-500",
+  headings: "bg-slate-400",
+  decoration: "bg-amber-500",
+  metadata: "bg-slate-300 dark:bg-slate-600",
+};
+
+/** One stacked bar per file; the legend doubles as the share list (#67). */
+function TokenBudget({ files, lang }: { files: FileBudget[]; lang: Lang }) {
+  const t = L[lang];
+  if (!files.length) return <Panel>{t.noBudget}</Panel>;
+  const n = (x: number) => x.toLocaleString("en");
+  const types = Object.keys(SECTION_COLOR) as SectionType[];
+  return (
+    <Panel>
+      <h2 className="font-medium">{t.tokenBudget}</h2>
+      <p className="mt-1 text-sm text-slate-500">{t.tokenHint}</p>
+      <div className="mt-3 flex flex-wrap gap-3 text-xs">
+        {types.map((k) => <span key={k} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${SECTION_COLOR[k]}`} />{t[k]}</span>)}
+      </div>
+      <ul className="mt-4 space-y-4">
+        {files.map((f) => (
+          <li key={f.rel}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <code className="truncate text-xs">{f.rel}</code>
+              <span className="whitespace-nowrap tabular-nums">{n(f.tokens)}</span>
+            </div>
+            <div className="mt-1 flex h-3 overflow-hidden rounded bg-slate-100 dark:bg-slate-800" role="img" aria-label={types.filter((k) => f.byType[k]).map((k) => `${t[k]} ${n(f.byType[k])}`).join(", ")}>
+              {types.filter((k) => f.byType[k]).map((k) => (
+                <div key={k} className={SECTION_COLOR[k]} style={{ width: `${(f.byType[k] / (f.tokens || 1)) * 100}%` }} title={`${t[k]}: ${n(f.byType[k])}`} />
+              ))}
+            </div>
+            {f.trimmableTokens > 0 && (
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-amber-600 dark:text-amber-400">
+                <Scissors size={12} />{n(f.trimmableTokens)} {t.trimmable}
+                <span className="text-slate-500">{f.trimmable.slice(0, 4).map((b) => `${t[b.type]} ${b.start === b.end ? `${t.line} ${b.start}` : `${t.lines} ${b.start}-${b.end}`} (${n(b.tokens)})`).join(" · ")}</span>
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
@@ -161,6 +209,7 @@ export function App() {
   const tabs: [Tab, React.ReactNode][] = [
     ["dashboard", <HeartPulse size={16} />],
     ["diagnoses", <Stethoscope size={16} />],
+    ["tokens", <ChartBar size={16} />],
     ["finops", <CircleDollarSign size={16} />],
     ["graph", <GitBranch size={16} />],
   ];
@@ -223,6 +272,8 @@ export function App() {
           )}
 
           {tab === "diagnoses" && (report.diagnoses.length ? report.diagnoses.map((d) => <Card key={d.rx.id} d={d} lang={lang} onTreat={onTreat} />) : <Panel>{t.none}</Panel>)}
+
+          {tab === "tokens" && <TokenBudget files={report.patient.tokenBudget} lang={lang} />}
 
           {tab === "finops" && (
             !f?.sessions ? <Panel>{t.noLogs}</Panel> : (

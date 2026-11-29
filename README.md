@@ -47,7 +47,7 @@ npx ctxmedic checkup
 
 | Command | What it does |
 |---|---|
-| `ctxmedic checkup [path]` | Full examination. `--json` for machines, exit code 1 on 🔴 findings (CI gate). |
+| `ctxmedic checkup [path]` | Full examination. `--json` for machines, exit code 1 on 🔴 findings (CI gate). `--tokens` shows where each instruction file's tokens go (rules, examples, tables, prose, decoration) and what can be trimmed. |
 | `ctxmedic treat RX-01` | Apply one prescription. `--all`, `--dry-run`, `--force`, `-y`. |
 | `ctxmedic restore [backup\|latest]` | Undo a fix from `.ctxmedic/backups`. No argument lists backups. `--dry-run`, `--force`. |
 | `ctxmedic savings` | FinOps only: spend, run rate, cache hit ratio, savings. |
