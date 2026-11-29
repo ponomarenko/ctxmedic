@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/ponomarenko/ctxmedic/compare/v0.15.0...v0.16.0) (2026-11-29)
+
+
+### Features
+
+* **core:** WARN_SKILL_BUDGET flags oversized skills and overlapping triggers ([#127](https://github.com/ponomarenko/ctxmedic/issues/127)) ([f845c26](https://github.com/ponomarenko/ctxmedic/commit/f845c2641e0f661c5304272f2dada120635e82fc))
+
 ## [0.15.0](https://github.com/ponomarenko/ctxmedic/compare/v0.14.0...v0.15.0) (2026-11-29)
 
 
