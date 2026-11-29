@@ -61,3 +61,22 @@ describe("normalizeInstruction", () => {
     expect(normalizeInstruction("Run `a`")).not.toBe(normalizeInstruction("Run `b`"));
   });
 });
+
+describe("hostile input", () => {
+  it("segments and normalizes in linear time", () => {
+    const n = 100_000;
+    const lines = ["# " + " ".repeat(n) + "x", "* " + "  ".repeat(n) + "x", "-" + " ".repeat(n) + "x", "> " + " ".repeat(n) + "x"];
+    const start = performance.now();
+    segment(lines.join("\n"));
+    normalizeInstruction("__" + "**a".repeat(n));
+    normalizeInstruction("a" + " ".repeat(n) + "b"); // the old trailing-punctuation regex took ~1.7 s at half this size
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it("reads heading titles, rules and markers without regex backtracking", () => {
+    const titles = segment("# Title ##\n## C#\n### ###\n####Not a heading").lines.map((l) => [l.kind, l.section.at(-1)]);
+    expect(titles).toEqual([["heading", "Title"], ["heading", "C#"], ["heading", ""], ["text", ""]]);
+    expect(segment("* * *\n- - -\n___\n    ---\n--").lines.map((l) => l.kind)).toEqual(["hr", "hr", "hr", "text", "text"]);
+    expect(segment("1) [ ] Ship it\n> > nested").items.map((i) => i.text)).toEqual(["Ship it", "> nested"]);
+  });
+});

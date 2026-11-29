@@ -47,10 +47,36 @@ export interface Segmented {
 }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const HEADING = /^ {0,3}(#{1,6})(?:\s+(.*?))?\s*#*\s*$/;
-const BULLET = /^(\s*)(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?(.*)$/;
-const HR = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/;
-const QUOTE = /^ {0,3}>\s?(.*)$/;
+// Every pattern matches a prefix only, without two quantifiers competing for the same characters, so a hostile
+// line cannot make it backtrack (CodeQL js/polynomial-redos). The rest of the line is handled with string methods.
+const HEADING = /^ {0,3}(#{1,6})(?=[ \t]|$)/;
+const BULLET = /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/;
+const CHECKBOX = /^\[[ xX]\][ \t]+/;
+const QUOTE = /^ {0,3}>[ \t]?/;
+
+/** Strips characters in `set` from the end of `s`, without a regex. */
+function trimEndOf(s: string, set: string): string {
+  let end = s.length;
+  while (end > 0 && set.includes(s[end - 1]!)) end--;
+  return s.slice(0, end);
+}
+
+/** `## Title ##` -> `Title`: the closing #s count only after a space (CommonMark). */
+function headingText(raw: string, level: number): string {
+  const rest = raw.trimStart().slice(level).trim();
+  const bare = trimEndOf(rest, "#");
+  return bare.length === rest.length || bare === "" || /\s$/.test(bare) ? bare.trim() : rest;
+}
+
+/** `---`, `* * *`, `___`: three or more of one character, with optional spaces, indented at most 3. */
+function isHr(raw: string): boolean {
+  if (raw.length - raw.trimStart().length > 3) return false;
+  const s = raw.replace(/[ \t]/g, "");
+  return s.length >= 3 && "-*_".includes(s[0]!) && [...s].every((c) => c === s[0]);
+}
+
+const bulletText = (raw: string) => raw.slice(BULLET.exec(raw)![0].length).replace(CHECKBOX, "").trim();
+const quoteText = (raw: string) => raw.slice(QUOTE.exec(raw)![0].length).trim();
 
 /** Classifies every line of `text`, then groups list items with their continuation lines. */
 export function segment(text: string): Segmented {
@@ -102,12 +128,12 @@ export function segment(text: string): Segmented {
       const level = h[1]!.length;
       headings.length = Math.min(headings.length, level - 1);
       while (headings.length < level - 1) headings.push("");
-      headings.push((h[2] ?? "").trim());
+      headings.push(headingText(raw, level));
       end();
       // The heading belongs to its own section.
       return lines.push({ line: i + 1, raw, kind: "heading", section: [...headings] });
     }
-    if (HR.test(raw)) return end() && push("hr");
+    if (isHr(raw)) return end() && push("hr");
     if (BULLET.test(raw)) return (itemOpen = lazy = true), push("bullet");
     if (trimmed.startsWith("|")) return end() && push("table");
     if (QUOTE.test(raw)) return end() && push("quote");
@@ -119,23 +145,19 @@ export function segment(text: string): Segmented {
 
   const items: InstructionItem[] = [];
   for (const l of lines) {
-    if (l.kind === "bullet") items.push({ kind: "bullet", start: l.line, end: l.line, text: BULLET.exec(l.raw)![2]!.trim(), section: l.section });
+    if (l.kind === "bullet") items.push({ kind: "bullet", start: l.line, end: l.line, text: bulletText(l.raw), section: l.section });
     else if (l.kind === "continuation") {
       const it = items.at(-1);
       // A blank line between an item and its indented continuation keeps the item open (a loose list).
       if (it?.kind === "bullet") (it.end = l.line), (it.text = `${it.text} ${l.raw.trim()}`.trim());
     } else if (l.kind === "text") items.push({ kind: "text", start: l.line, end: l.line, text: l.raw.trim(), section: l.section });
-    else if (l.kind === "quote") items.push({ kind: "quote", start: l.line, end: l.line, text: QUOTE.exec(l.raw)![1]!.trim(), section: l.section });
+    else if (l.kind === "quote") items.push({ kind: "quote", start: l.line, end: l.line, text: quoteText(l.raw), section: l.section });
   }
   return { lines, items };
 }
 
 /** Compares instructions by meaning-preserving form: case, spacing, emphasis and trailing punctuation do not count. */
 export function normalizeInstruction(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/(\*\*|__)(.+?)\1/g, "$2")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[\s.,;:!]+$/, "");
+  const flat = text.toLowerCase().replaceAll("**", "").replaceAll("__", "").replace(/\s+/g, " ");
+  return trimEndOf(flat.trim(), " .,;:!");
 }
