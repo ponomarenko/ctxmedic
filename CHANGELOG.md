@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/ponomarenko/ctxmedic/compare/v0.18.0...v0.19.0) (2026-11-29)
+
+
+### Features
+
+* **core:** INFO_PATH_SCOPED_INSTRUCTION suggests folder-scoped rules for one-folder instructions ([#133](https://github.com/ponomarenko/ctxmedic/issues/133)) ([0366623](https://github.com/ponomarenko/ctxmedic/commit/0366623ad985ada738006987be5a68221b59aa51))
+
 ## [0.18.0](https://github.com/ponomarenko/ctxmedic/compare/v0.17.0...v0.18.0) (2026-11-29)
 
 
