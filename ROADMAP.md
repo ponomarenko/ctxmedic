@@ -49,7 +49,7 @@ checks become rules; semantic judgment stays in `consult --ai`.
 
 - [x] Stale references: file paths and commands in instruction text that no longer exist (#61)
 - [ ] Toolchain overlap: instructions that restate settings already enforced by ESLint, Prettier, Biome or EditorConfig (#62)
-- [ ] Duplicate instructions inside one file and across files loaded by the same harness (#63)
+- [x] Duplicate instructions inside one file and across files loaded by the same harness (#63)
 - [ ] Off-stack instructions: rules for languages or frameworks the project does not use (#64)
 - [ ] Path-specific instructions written as global (suggest scoped rule files) (#65)
 - [ ] No-effect instructions ("write clean code"), info level (#66)
