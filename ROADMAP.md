@@ -51,7 +51,7 @@ checks become rules; semantic judgment stays in `consult --ai`.
 - [x] Toolchain overlap: instructions that restate settings already enforced by ESLint, Prettier, Biome or EditorConfig (#62)
 - [x] Duplicate instructions inside one file and across files loaded by the same harness (#63)
 - [x] Off-stack instructions: rules for languages or frameworks the project does not use (#64)
-- [ ] Path-specific instructions written as global (suggest scoped rule files) (#65)
+- [x] Path-specific instructions written as global (suggest scoped rule files) (#65)
 - [x] No-effect instructions ("write clean code"), info level (#66)
 - [x] Token budget by section type (rules, examples, tables, decoration), with trimmable parts flagged (#67)
 - [x] Skills: per-skill token budget and overlapping skill triggers (#68)
