@@ -494,3 +494,31 @@ them.
 - **No auto-fix yet.** Moving a line means creating up to five files with the
   right frontmatter and deciding which harnesses the project still uses. The
   finding carries every target, so a later fix can build on it.
+
+## ADR-035 Locked security rules
+A project's `ctxmedic.config.json`, `ignores` and `ctxmedic-disable` comments
+are part of the repository, so whoever writes the repository writes them. A
+cloned repository or a single pull request could set `CRIT_SECRET_LEAK` to
+`"off"` and a leaked key would vanish from the report while CI stayed green
+(#83). Before this change that worked, and the rule's own page even showed it.
+
+- **`meta.locked`.** A locked rule keeps running and keeps the severity it
+  picks: a project level of `"off"`, `"warning"` or `"info"` is ignored
+  (`"on"` and `"critical"` are fine), `ignores` cannot drop its findings, and
+  disable comments cannot silence them. Locked: `CRIT_SECRET_LEAK` and
+  `WARN_LOCKED_SETTING`. Only built-in rules are locked; `LOCKED_RULES` is
+  built from the built-in list, so a plugin cannot lock itself in.
+- **Reported, not just ignored.** Each attempt becomes a `WARN_LOCKED_SETTING`
+  finding with the file and line of the setting. A repository that tries to
+  hide a security finding is itself worth a look, so a silent fallback is not
+  enough. The rule is locked, so it cannot hide itself.
+- **Only the user unlocks, per run.** `--unlock <ids>` and `CTXMEDIC_UNLOCK`
+  (comma-separated), read in `checkup` so the CLI, the UI server and CI
+  agree. There is no user-level config file yet; the environment is the
+  user-level channel. An unlocked run says so (terminal line, UI banner,
+  `unlocked` in the JSON report), gets its own history trend, and an unknown
+  or unlocked-by-default id is an error.
+- **Masking and write limits have no knob.** Secret masking in output and the
+  refusal to write outside the project root are not configurable at all, so
+  there is nothing to lock; they stay that way. A new setting that touches
+  either must be added as locked.

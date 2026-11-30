@@ -5,7 +5,7 @@ import picomatch from "picomatch";
 import { z } from "zod";
 import { directivesIn, type Directive } from "./directives.js";
 import { PRESET_NAMES, PRESETS } from "./presets.js";
-import { allRuleMeta, type Rule } from "./rules/index.js";
+import { allRuleMeta, LOCKED_RULES, type Rule } from "./rules/index.js";
 import { EXTERNAL_RULE_ID, RuleId, Severity, type Finding, type ScannedFile } from "./schema.js";
 
 export const CONFIG_FILE = "ctxmedic.config.json";
@@ -73,8 +73,10 @@ export type RuleInfo = z.infer<typeof RuleInfo>;
 
 /** Every rule and FIN_* detector with its effective level and options under `config`. */
 export function describeRules(config: CtxmedicConfig, extraRules: Rule[] = []): RuleInfo[] {
+  const locked = lockedNow();
   return allRuleMeta(extraRules).map(([id, meta, source]) => {
-    const entry = config.rules[id];
+    // A locked rule shows what really runs, not what the project asked for (ADR-035).
+    const entry = locked.has(id) && weakens(config.rules[id]) ? undefined : config.rules[id];
     const options = (meta.options?.parse(optionsOf(entry)) ?? {}) as Record<string, unknown>;
     const defaults = (meta.options?.parse({}) ?? {}) as Record<string, unknown>;
     const changed = Object.fromEntries(Object.entries(options).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(defaults[k])));
@@ -162,43 +164,98 @@ export function disabledIn(text: string): Set<string> {
   return out;
 }
 
+const RANK: Record<Finding["severity"], number> = { info: 0, warning: 1, critical: 2 };
+
+export interface ApplyConfigOptions {
+  /** Report disable comments that silenced nothing (INFO_UNUSED_DISABLE). */
+  reportUnused?: boolean;
+  /** Report project settings that tried to weaken a locked rule (WARN_LOCKED_SETTING). */
+  reportLocked?: boolean;
+  /** Locked rules the user unlocked for this run (`--unlock`, `CTXMEDIC_UNLOCK`); project settings apply to them. */
+  unlocked?: ReadonlySet<string>;
+}
+
+/** Rules whose project settings are ignored this run: locked, and not unlocked by the user. */
+export const lockedNow = (unlocked: ReadonlySet<string> = new Set()) => new Set([...LOCKED_RULES].filter((id) => !unlocked.has(id)));
+
+/** A project setting that would weaken a locked rule: "off", or a severity that lowers what the rule reports. */
+const weakens = (entry: RuleEntry | undefined) => {
+  const l = levelOf(entry);
+  return l !== "on" && l !== "critical";
+};
+
 /**
  * Applies levels, `ignores` and disable comments. A finding is ignored only when every one of its files is.
  * A file-level comment silences findings that report its file; a line-level one only findings with that `line`
  * in their first file. With `reportUnused`, comments that silenced nothing become INFO_UNUSED_DISABLE findings.
+ *
+ * Locked rules (ADR-035) keep their findings and severities whatever the project says; with `reportLocked`, every
+ * setting that tried to weaken one becomes a WARN_LOCKED_SETTING finding.
  */
-export function applyConfig(findings: Finding[], files: ScannedFile[], config: CtxmedicConfig, opts: { reportUnused?: boolean } = {}): Finding[] {
+export function applyConfig(findings: Finding[], files: ScannedFile[], config: CtxmedicConfig, opts: ApplyConfigOptions = {}): Finding[] {
+  const locked = lockedNow(opts.unlocked);
   const ignored = config.ignores.length ? picomatch(config.ignores, { dot: true }) : () => false;
   const comments = new Map(files.filter((f) => f.text?.includes("ctxmedic-disable")).map((f) => [f.rel, directivesIn(f.text!)]));
   const used = new Set<Directive>();
+  const attempts = new Map<string, Finding>();
+  const attempt = (key: string, rule: string, how: string, files: string[], line?: number, where = files[0] ?? CONFIG_FILE) =>
+    attempts.set(key, {
+      ruleId: "WARN_LOCKED_SETTING",
+      severity: "warning",
+      message: `${where}${line ? `:${line}` : ""}: ${how} would hide ${rule}; security rules ignore project settings`,
+      files,
+      line,
+      data: { rule, setting: how },
+    });
+
   const level = (f: Finding): Finding | null => {
-    const l = levelOf(config.rules[f.ruleId]);
-    if (l === "off" || (f.files.length && f.files.every((p) => ignored(p)))) return null;
+    const entry = config.rules[f.ruleId];
+    const l = levelOf(entry);
+    const allIgnored = f.files.length > 0 && f.files.every((p) => ignored(p));
+    if (locked.has(f.ruleId)) {
+      if (allIgnored) attempt(`ignores:${f.ruleId}:${f.files.join("|")}`, f.ruleId, `"ignores" in ${CONFIG_FILE}`, [CONFIG_FILE, ...f.files], undefined, CONFIG_FILE);
+      // Raising to critical is allowed; anything that lowers or drops the finding is not.
+      return l === "critical" && RANK[f.severity] < RANK.critical ? { ...f, severity: "critical" } : f;
+    }
+    if (l === "off" || allIgnored) return null;
     return l === "on" ? f : { ...f, severity: l };
   };
   const out = findings.flatMap((f) => {
     const kept = level(f);
     if (!kept) return [];
     const hits = f.files.flatMap((p, i) =>
-      (comments.get(p) ?? []).filter(
-        (d) => (!d.ids.size || d.ids.has(f.ruleId)) && (d.kind === "file" || (i === 0 && f.line !== undefined && d.target === f.line)),
-      ),
+      (comments.get(p) ?? [])
+        .filter((d) => (!d.ids.size || d.ids.has(f.ruleId)) && (d.kind === "file" || (i === 0 && f.line !== undefined && d.target === f.line)))
+        .map((d) => [p, d] as const),
     );
-    for (const d of hits) used.add(d);
-    return hits.length ? [] : [kept];
+    for (const [, d] of hits) used.add(d);
+    if (!hits.length) return [kept];
+    if (!locked.has(f.ruleId)) return [];
+    for (const [p, d] of hits) attempt(`comment:${p}:${d.line}:${f.ruleId}`, f.ruleId, `a ctxmedic-disable${d.kind === "file" ? "" : `-${d.kind}`} comment`, [p], d.line);
+    return [kept];
   });
-  if (!opts.reportUnused) return out;
-  const unused = [...comments].flatMap(([rel, ds]) =>
-    ds
-      .filter((d) => !used.has(d))
-      .map((d) => ({
-        ruleId: "INFO_UNUSED_DISABLE" as const,
-        severity: "info" as const,
-        message: `${rel}:${d.line}: ctxmedic-disable${d.kind === "file" ? "" : `-${d.kind}`} silences nothing`,
-        files: [rel],
-        line: d.line,
-        data: { ids: [...d.ids], kind: d.kind },
-      })),
-  );
-  return [...out, ...unused.flatMap((f) => level(f) ?? [])];
+
+  const extra: Finding[] = [];
+  if (opts.reportLocked) {
+    for (const id of locked)
+      if (weakens(config.rules[id as RuleId]))
+        attempt(`level:${id}`, id, `"${id}": ${JSON.stringify(levelOf(config.rules[id as RuleId]))}`, [CONFIG_FILE], undefined, CONFIG_FILE);
+    extra.push(...attempts.values());
+  }
+  if (opts.reportUnused) {
+    const unused = [...comments].flatMap(([rel, ds]) =>
+      ds
+        .filter((d) => !used.has(d))
+        .map((d) => ({
+          ruleId: "INFO_UNUSED_DISABLE" as const,
+          severity: "info" as const,
+          message: `${rel}:${d.line}: ctxmedic-disable${d.kind === "file" ? "" : `-${d.kind}`} silences nothing`,
+          files: [rel],
+          line: d.line,
+          data: { ids: [...d.ids], kind: d.kind },
+        })),
+    );
+    extra.push(...unused.flatMap((f) => level(f) ?? []));
+  }
+  return [...out, ...extra];
 }

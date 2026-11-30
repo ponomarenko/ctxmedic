@@ -33,6 +33,7 @@ interface Common {
   finops: boolean;
   global: boolean;
   json?: boolean;
+  unlock?: string;
 }
 
 const common = (cmd: Command) =>
@@ -41,7 +42,8 @@ const common = (cmd: Command) =>
     .option("--days <n>", "how many days of session logs to analyze", "30")
     .option("--no-finops", "skip session-log (cost) analysis")
     .option("--no-global", "skip global configs in the home directory")
-    .option("--plugins", "load the plugins listed in ctxmedic.config.json (runs their code; or CTXMEDIC_PLUGINS=1)");
+    .option("--plugins", "load the plugins listed in ctxmedic.config.json (runs their code; or CTXMEDIC_PLUGINS=1)")
+    .option("--unlock <rules>", "let the project config turn off or hide these security rules for this run (comma-separated; or CTXMEDIC_UNLOCK)");
 
 const pluginsAllowed = (o: { plugins?: boolean }) => Boolean(o.plugins) || process.env.CTXMEDIC_PLUGINS === "1";
 
@@ -52,6 +54,7 @@ const ctx = (dir: string | undefined, o: Common) => ({
   finops: o.finops,
   global: o.global,
   plugins: pluginsAllowed(o),
+  unlock: o.unlock ? o.unlock.split(",").map((s) => s.trim()).filter(Boolean) : [],
 });
 
 function fail(e: unknown): never {
@@ -226,7 +229,7 @@ common(program.command("ui [path]").description("open the local Web UI (127.0.0.
   .action(async (dir: string | undefined, o: Common & { port: string; open: boolean }) => {
     const c = ctx(dir, o);
     const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
-    const { url } = await startServer({ root: c.root, lang: c.lang, days: c.days, plugins: c.plugins, port: Number(o.port), publicDir }).catch(fail);
+    const { url } = await startServer({ root: c.root, lang: c.lang, days: c.days, plugins: c.plugins, unlock: c.unlock, port: Number(o.port), publicDir }).catch(fail);
     console.log(`${pc.bold("🩺 ctxmedic UI")}  ${pc.cyan(url)}\n${pc.dim("Ctrl+C to stop. Listening on 127.0.0.1 only.")}`);
     if (o.open) {
       const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";

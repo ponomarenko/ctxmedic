@@ -30,6 +30,7 @@ export interface Messages {
     estimatedPrice: string;
     pluginsLoaded: (list: string) => string;
     pluginsSkipped: (names: string) => string;
+    unlocked: (list: string) => string;
   };
   cli: {
     noBackups: string;
@@ -120,6 +121,13 @@ const en: Messages = {
       prognosis: (f) =>
         `${f.files[0]}:${f.line} silences ${(d(f, "ids") ?? []).join(", ") || "every rule"}, but nothing there needed it. A stale disable hides the next real problem.`,
       action: (f) => `Delete the ctxmedic-disable comment on line ${f.line} of ${f.files[0]}.`,
+    },
+    WARN_LOCKED_SETTING: {
+      name: "Tampered Chart",
+      prognosis: (f) =>
+        `A project setting (${d(f, "setting")}) tries to hide ${d(f, "rule")}. In a cloned repository or a pull request, that is how a leaked key gets past review and CI. ctxmedic ignored it.`,
+      action: (f) =>
+        `Remove the setting from ${f.files[0]}. If you need it on your machine, run with --unlock ${d(f, "rule")} (or CTXMEDIC_UNLOCK=${d(f, "rule")}); the report then says the rule was unlocked.`,
     },
     WARN_STALE_REFERENCE: {
       name: "Phantom Limb",
@@ -247,6 +255,7 @@ const en: Messages = {
     estimatedPrice: "≈ model not in the price table: estimated at Sonnet-class rates",
     pluginsLoaded: (list) => `plugins: ${list}`,
     pluginsSkipped: (names) => `plugins not loaded: ${names}. Run with --plugins to load them (their code runs with ctxmedic's rights).`,
+    unlocked: (list) => `Security rules unlocked for this run: ${list}. Project settings may hide their findings.`,
   },
   cli: {
     noBackups: "No backups in .ctxmedic/backups: nothing to restore.",

@@ -17,6 +17,11 @@ export interface RuleMeta<O = Record<string, never>> {
   docs: string;
   /** True when some findings carry an auto-fix (`ctxmedic treat`). */
   fixable: boolean;
+  /**
+   * Security rule (ADR-035): a project's `ctxmedic.config.json`, `ignores` and disable comments cannot turn it off,
+   * lower its severity or hide its findings. Only the user can, per run, with `--unlock` or `CTXMEDIC_UNLOCK`.
+   */
+  locked?: boolean;
   /** Options a config may pass; defaults make `{}` valid. */
   options?: z.ZodType<O>;
   /**

@@ -12,6 +12,7 @@ export const BuiltinRuleId = z.enum([
   "CRIT_SECRET_LEAK",
   "INFO_UNSUPPORTED_SYNTAX",
   "INFO_UNUSED_DISABLE",
+  "WARN_LOCKED_SETTING",
   "WARN_STALE_REFERENCE",
   "WARN_REPEATED_INSTRUCTION",
   "INFO_NO_EFFECT_INSTRUCTION",
@@ -160,6 +161,13 @@ export const FileBudget = z.object({
   trimmable: z.array(TokenBlock),
 });
 export type FileBudget = z.infer<typeof FileBudget>;
+
+/** A locked (security) rule the user unlocked for this run, and how (ADR-035). */
+export const UnlockedRule = z.object({
+  rule: RuleId,
+  via: z.enum(["--unlock", "CTXMEDIC_UNLOCK"]),
+});
+export type UnlockedRule = z.infer<typeof UnlockedRule>;
 
 export const PatientVitals = z.object({
   root: z.string(),

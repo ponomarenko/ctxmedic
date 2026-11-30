@@ -10,7 +10,7 @@ const token = new URLSearchParams(location.hash.slice(1)).get("token") ?? "";
 const usd = (n: number) => `$${n.toFixed(2)}`;
 // UI strings per language. To add one, add a catalog here (keys are checked against `en`) and in packages/clinical/src/i18n.ts.
 const L = {
-  en: { dashboard: "Dashboard", diagnoses: "Diagnoses", finops: "FinOps", graph: "Graph", health: "Health Score", savings: "Potential savings", spend: "Spend", runRate: "Run rate", cache: "Cache hit", treat: "Treat", dry: "Preview", trend: "Recovery dynamics", none: "No complaints. The patient is healthy.", noLogs: "No session logs found.", prognosis: "Prognosis", rx: "Prescription", manual: "Manual treatment", model: "Model", cost: "Cost", requests: "Requests", mo: "/mo", estimatedPrice: "≈ model not in the price table: estimated at Sonnet-class rates", loads: "loads", symlink: "symlink", duplicate: "duplicate", broken: "broken link", project: "Project", global: "Global (home folder)", tokens: "Tokens", tokenBudget: "Where the tokens go", tokenHint: "Tokens each instruction, rule and skill file costs when loaded, by section type. Trimmable: decoration and long examples.", noBudget: "No instruction, rule or skill files to measure.", trimmable: "trimmable", line: "line", lines: "lines", rules: "rules", examples: "examples", tables: "tables", prose: "prose", headings: "headings", decoration: "decoration", metadata: "metadata" },
+  en: { dashboard: "Dashboard", diagnoses: "Diagnoses", finops: "FinOps", graph: "Graph", health: "Health Score", savings: "Potential savings", spend: "Spend", runRate: "Run rate", cache: "Cache hit", treat: "Treat", dry: "Preview", trend: "Recovery dynamics", none: "No complaints. The patient is healthy.", noLogs: "No session logs found.", prognosis: "Prognosis", rx: "Prescription", manual: "Manual treatment", model: "Model", cost: "Cost", requests: "Requests", mo: "/mo", estimatedPrice: "≈ model not in the price table: estimated at Sonnet-class rates", loads: "loads", symlink: "symlink", duplicate: "duplicate", broken: "broken link", project: "Project", global: "Global (home folder)", tokens: "Tokens", tokenBudget: "Where the tokens go", tokenHint: "Tokens each instruction, rule and skill file costs when loaded, by section type. Trimmable: decoration and long examples.", noBudget: "No instruction, rule or skill files to measure.", unlocked: "Security rules unlocked for this run; project settings may hide their findings:", trimmable: "trimmable", line: "line", lines: "lines", rules: "rules", examples: "examples", tables: "tables", prose: "prose", headings: "headings", decoration: "decoration", metadata: "metadata" },
 } satisfies Record<string, Record<string, string>>;
 type Lang = keyof typeof L;
 const LANGS = Object.keys(L) as Lang[];
@@ -235,6 +235,12 @@ export function App() {
           </button>
         ))}
       </nav>
+
+      {report && report.unlocked.length > 0 && (
+        <div role="alert" className="mt-4 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+          ⚠ {t.unlocked} {report.unlocked.map((u) => `${u.rule} (${u.via})`).join(", ")}
+        </div>
+      )}
 
       {toast && (
         <div role="status" className="mt-4 flex items-start justify-between gap-3 whitespace-pre-wrap rounded-lg border border-sky-300 bg-sky-50 p-3 font-mono text-xs dark:border-sky-800 dark:bg-sky-950">

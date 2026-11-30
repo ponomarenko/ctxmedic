@@ -9,6 +9,7 @@ export const secretLeak: Rule = {
     type: "problem",
     docs: docsUrl("CRIT_SECRET_LEAK"),
     fixable: false,
+    locked: true,
   },
   check: ({ files }) =>
     files.flatMap((f) => {

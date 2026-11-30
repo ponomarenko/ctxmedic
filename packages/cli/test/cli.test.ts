@@ -47,6 +47,26 @@ describe("cli", () => {
     expect(Object.values(budget[0]!.byType).reduce((a, b) => a + b, 0)).toBe(budget[0]!.tokens);
   });
 
+  it("a checked-in config cannot silence a leaked key; --unlock and CTXMEDIC_UNLOCK can, and say so", () => {
+    const key = "sk-ant-api03-" + "a1B2c3D4".repeat(5);
+    const root = project({ ".mcp.json": JSON.stringify({ mcpServers: { x: { env: { ANTHROPIC_API_KEY: key } } } }), "ctxmedic.config.json": JSON.stringify({ rules: { CRIT_SECRET_LEAK: "off" } }) });
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    const locked = run(["checkup", ".", "--json"], root);
+    expect(locked.status).toBe(1); // the CI gate still fails
+    const r = ClinicalReport.parse(JSON.parse(locked.stdout));
+    expect(r.diagnoses.map((d) => d.code)).toEqual(expect.arrayContaining(["CRIT_SECRET_LEAK", "WARN_LOCKED_SETTING"]));
+    expect(r.unlocked).toEqual([]);
+
+    const flag = run(["checkup", ".", "--unlock", "CRIT_SECRET_LEAK"], root);
+    expect(flag.status).toBe(0);
+    expect(flag.stdout).toContain("Security rules unlocked for this run: CRIT_SECRET_LEAK (--unlock)");
+    const env = spawnSync(process.execPath, [bin, "checkup", ".", "--json", "--no-global", "--no-finops"], { cwd: root, encoding: "utf8", env: { ...process.env, CTXMEDIC_HOME: home, CTXMEDIC_UNLOCK: "CRIT_SECRET_LEAK" } });
+    expect(ClinicalReport.parse(JSON.parse(env.stdout)).unlocked).toEqual([{ rule: "CRIT_SECRET_LEAK", via: "CTXMEDIC_UNLOCK" }]);
+    const bad = run(["checkup", ".", "--unlock", "WARN_CONTEXT_BLOAT"], root);
+    expect(bad.status).toBe(2);
+    expect(bad.stderr).toContain("not a locked rule");
+  });
+
   it("exits 1 on critical findings", () => {
     const key = "sk-ant-api03-" + "a1B2c3D4".repeat(5);
     const root = project({ ".mcp.json": JSON.stringify({ mcpServers: { x: { env: { ANTHROPIC_API_KEY: key } } } }) });

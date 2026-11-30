@@ -13,6 +13,7 @@ Rules with `FIN_` read your local session logs; the others read config files.
 | [`CRIT_SECRET_LEAK`](CRIT_SECRET_LEAK.md) | Do not store secrets in plain text in AI configs | `problem` |  |  |
 | [`INFO_UNSUPPORTED_SYNTAX`](INFO_UNSUPPORTED_SYNTAX.md) | Flag directives a harness does not understand | `suggestion` |  |  |
 | [`INFO_UNUSED_DISABLE`](INFO_UNUSED_DISABLE.md) | Remove ctxmedic-disable comments that silence nothing | `suggestion` |  |  |
+| [`WARN_LOCKED_SETTING`](WARN_LOCKED_SETTING.md) | Project config cannot turn off or hide security rules | `problem` |  |  |
 | [`WARN_STALE_REFERENCE`](WARN_STALE_REFERENCE.md) | Paths and scripts named in instructions must exist | `problem` |  | ✔ |
 | [`WARN_REPEATED_INSTRUCTION`](WARN_REPEATED_INSTRUCTION.md) | Do not repeat an instruction in the files a harness loads together | `suggestion` | ✔ | ✔ |
 | [`INFO_NO_EFFECT_INSTRUCTION`](INFO_NO_EFFECT_INSTRUCTION.md) | Replace instructions the agent cannot act on with concrete, checkable ones | `suggestion` |  | ✔ |
@@ -56,6 +57,13 @@ ctxmedic itself still makes no network calls.
 | `"off"` | The rule does not run and its findings are dropped. |
 | `"on"` | The rule runs with the severity it picks itself (the default). |
 | `"critical"`, `"warning"`, `"info"` | Every finding of the rule gets this severity. `checkup` exits with code 1 on critical findings, so this is how you make a rule gate CI. |
+
+Security rules are **locked**: a project config cannot set them to `"off"`,
+`"warning"` or `"info"`, and `ignores` and disable comments cannot hide their
+findings. Such settings are ignored and reported as
+[`WARN_LOCKED_SETTING`](WARN_LOCKED_SETTING.md); only the person running
+ctxmedic can unlock a rule, per run, with `--unlock` or `CTXMEDIC_UNLOCK`.
+Locked today: `CRIT_SECRET_LEAK`.
 
 An entry is a level, or `[level, options]` for rules that take options. Unknown
 rule ids, unknown levels and invalid options stop the run with an error that

@@ -77,6 +77,7 @@ export function header(r: ClinicalReport): string {
     `   ${tx.health}: ${bar(r.healthScore)} ${pc.bold(String(r.healthScore))}/100${trend}`,
     `   ${pc.italic(r.opinion)}`,
     ...plugins(r),
+    ...(r.unlocked.length ? [pc.yellow(`   ⚠ ${tx.unlocked(r.unlocked.map((u) => `${u.rule} (${u.via})`).join(", "))}`)] : []),
     `   ${tx.triage.resuscitation} ${r.counts.resuscitation}   ${tx.triage.therapy} ${r.counts.therapy}   ${tx.triage.preventive} ${r.counts.preventive}` +
       (r.potentialMonthlySavingsUsd ? `   ·   ${tx.savings}: ${pc.green(pc.bold(usd(r.potentialMonthlySavingsUsd) + tx.perMonth))}` : ""),
     "",

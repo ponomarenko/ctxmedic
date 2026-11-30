@@ -1,7 +1,7 @@
 import path from "node:path";
 import { tokenBudget } from "./budget.js";
-import { applyConfig, levelOf, loadConfig, optionsOf, type CtxmedicConfig } from "./config.js";
-import { rules, runRules, type Rule } from "./rules/index.js";
+import { applyConfig, ConfigError, levelOf, loadConfig, lockedNow, optionsOf, type CtxmedicConfig } from "./config.js";
+import { LOCKED_RULES, rules, runRules, type Rule } from "./rules/index.js";
 import { scan, type ScanOptions } from "./scan.js";
 import { PatientVitals, type Finding, type HarnessProfile, type ScannedFile } from "./schema.js";
 import { detectedHarnesses, startupLoad, type StartupLoad } from "./vitals.js";
@@ -19,6 +19,8 @@ export interface Examination {
 export interface ExamineOptions extends ScanOptions {
   /** Rules from outside ctxmedic (namespaced ids, ADR-026); they run after the built-in ones. */
   extraRules?: Rule[];
+  /** Locked rules the user unlocked for this run (`--unlock`, `CTXMEDIC_UNLOCK`; ADR-035). */
+  unlock?: string[];
 }
 
 /** Token budget of every readable instruction, rule and skill file; one entry per real file, largest first. */
@@ -39,10 +41,14 @@ export async function examine(root: string, profiles: HarnessProfile[], opts: Ex
   const files = await scan(root, profiles, opts);
   const startup = startupLoad(files, profiles);
   const entries = Object.entries(config.rules);
-  const off = new Set(entries.filter(([, e]) => levelOf(e) === "off").map(([id]) => id));
+  for (const id of opts.unlock ?? []) if (!LOCKED_RULES.has(id)) throw new ConfigError(`--unlock ${id}: not a locked rule (locked: ${[...LOCKED_RULES].join(", ")})`);
+  const unlocked = new Set(opts.unlock ?? []);
+  const locked = lockedNow(unlocked);
+  // A locked rule always runs, whatever the project config says.
+  const off = new Set(entries.filter(([id, e]) => levelOf(e) === "off" && !locked.has(id)).map(([id]) => id));
   const options = Object.fromEntries(entries.map(([id, e]) => [id, optionsOf(e)]));
   // Unused disable comments are judged here: FIN_* log findings never point at Markdown files.
-  const findings = applyConfig(await runRules({ root, files, profiles, startup }, [...rules, ...extraRules], options, off), files, config, { reportUnused: true });
+  const findings = applyConfig(await runRules({ root, files, profiles, startup }, [...rules, ...extraRules], options, off), files, config, { reportUnused: true, reportLocked: true, unlocked });
   const vitals = PatientVitals.parse({
     root,
     scannedAt: new Date().toISOString(),

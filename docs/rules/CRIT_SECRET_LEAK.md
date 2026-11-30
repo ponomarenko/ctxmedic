@@ -34,19 +34,16 @@ None.
 
 ## How to disable
 
-> [!WARNING]
-> Silencing this rule hides a real key from the report. Rotate the key before you turn the rule off for a file.
+This rule is **locked** ([ADR-035](../ADR.md)): `ctxmedic.config.json`, `ignores` and `ctxmedic-disable` comments in the project cannot turn it off, lower its severity or hide its findings. Such settings are ignored and reported as [`WARN_LOCKED_SETTING`](WARN_LOCKED_SETTING.md), so a cloned repository or a pull request cannot silence a leaked key.
 
-For the whole project, in `ctxmedic.config.json`:
+The fix is to remove the key: rotate it, then reference it through an environment variable (`${VAR}`).
 
-```json
-{ "rules": { "CRIT_SECRET_LEAK": "off" } }
+If you must silence it on your machine (a test fixture with a fake key), unlock it for that run; the report then says the rule was unlocked:
+
+```bash
+ctxmedic checkup --unlock CRIT_SECRET_LEAK
 ```
 
-For one file, anywhere in a Markdown file the finding points at:
-
-```markdown
-<!-- ctxmedic-disable CRIT_SECRET_LEAK -- reason -->
-```
+With the rule unlocked, project settings apply as usual, e.g. `<!-- ctxmedic-disable CRIT_SECRET_LEAK -- fake key for tests -->`.
 
 See [Configuring rules](README.md) for levels, options and `ignores`.

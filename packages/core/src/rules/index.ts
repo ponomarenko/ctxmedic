@@ -35,10 +35,23 @@ export const unusedDisableMeta: RuleMeta = {
   fixable: false,
 };
 
+/** Reported by `applyConfig` when a project setting tries to weaken a locked rule; locked itself. */
+export const lockedSettingMeta: RuleMeta = {
+  description: "Project config cannot turn off or hide security rules",
+  type: "problem",
+  docs: docsUrl("WARN_LOCKED_SETTING"),
+  fixable: false,
+  locked: true,
+};
+
+/** Built-in rules a project config cannot weaken (ADR-035). Rules from plugins cannot lock themselves. */
+export const LOCKED_RULES: ReadonlySet<string> = new Set([...rules.filter((r) => r.meta.locked).map((r) => r.id), "WARN_LOCKED_SETTING"]);
+
 /** Every configurable rule id (built-in, plus `extraRules` from outside) with its meta and what it reads. */
 export const allRuleMeta = (extraRules: Rule[] = []): [Finding["ruleId"], RuleMeta<any>, "config" | "session-logs"][] => [
   ...[...rules, ...extraRules].map((r) => [r.id, r.meta, "config"] as [Finding["ruleId"], RuleMeta<any>, "config"]),
   ["INFO_UNUSED_DISABLE", unusedDisableMeta, "config"],
+  ["WARN_LOCKED_SETTING", lockedSettingMeta, "config"],
   ...Object.entries(finopsMeta).map(([id, meta]) => [id, meta, "session-logs"] as [Finding["ruleId"], RuleMeta<any>, "session-logs"]),
 ];
 
