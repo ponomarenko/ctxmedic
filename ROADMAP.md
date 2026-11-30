@@ -62,7 +62,7 @@ checks become rules; semantic judgment stays in `consult --ai`.
 New `FIN_*` detectors that find avoidable token spend in session logs. ctxmedic
 stays a read-only diagnosis; prescriptions name the runtime fix.
 
-- [ ] Repeated reads of the same unchanged file in one session (#70)
+- [x] Repeated reads of the same unchanged file in one session (#70)
 - [ ] The same shell command run three or more times (#71)
 - [ ] Oversized tool output in context (test runners, installs, builds, linters) (#72)
 - [ ] Full-resolution images and screenshots (#73)
