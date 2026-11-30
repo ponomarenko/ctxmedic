@@ -522,3 +522,34 @@ cloned repository or a single pull request could set `CRIT_SECRET_LEAK` to
   refusal to write outside the project root are not configurable at all, so
   there is nothing to lock; they stay that way. A new setting that touches
   either must be added as locked.
+
+## ADR-036 consult --ai: structured advice, checked against what was sent
+#69 extends `consult --ai` to ask for contradictions (with both line
+references) and verbose lines (with shorter rewrites), and to show the tokens
+each rewrite saves. Deterministic checks stay in rules (v0.5); this is the
+place for judgment.
+
+- **One answer format for every provider.** Ollama, Anthropic and OpenAI all
+  get the same request: a short prose review, then one fenced `json` block
+  with `contradictions` and `rewrites`. Provider-specific structured output
+  (JSON schema modes) would mean three code paths and does not exist for
+  every Ollama model; a fenced block works everywhere. The request code
+  (plain `fetch`, streaming, server-side fallback, ADR-023) is unchanged.
+- **Numbered lines, questions first.** Files are sent with `N| ` line numbers
+  so the model can point at lines. The questions and the format come before
+  the files, so cutting a long config at the size limit never cuts them, and
+  the static findings go along so the model does not repeat them.
+- **Trust nothing the model says about the files.** `parseConsultAnswer` checks
+  every suggestion against the redacted files that were sent: the file must
+  exist, the line must exist, a contradiction needs two different lines, a
+  rewrite's `original` must be (part of) the line it names, and the rewrite
+  must save tokens (`countTokens`). Everything else is dropped and counted;
+  broken JSON gives empty advice, and the prose review is still shown.
+  `ConsultAdvice` (clinical schema) is the contract.
+- **Suggestions only.** Nothing is written. Turning a rewrite into a fix would
+  go through `applyFix` (backup, git-dirty check); left for later, because a
+  wrong rewrite of an instruction is worse than none and the user should read
+  it first.
+- **Consent and redaction unchanged.** The CLI still shows the size of the
+  exact text and asks before anything leaves the machine (ADR-008); secrets
+  are redacted in the prompt and in the copy the answer is checked against.

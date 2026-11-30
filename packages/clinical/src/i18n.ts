@@ -60,6 +60,10 @@ export interface Messages {
     aiRefused: string;
     aiTimeout: (seconds: number) => string;
     goodbye: string;
+    contradictionsTitle: string;
+    rewritesTitle: (tokens: string) => string;
+    droppedSuggestions: (n: number) => string;
+    suggestionsOnly: string;
     cancelled: string;
     tokenBudget: string;
     noTokenBudget: string;
@@ -285,6 +289,10 @@ const en: Messages = {
     aiRefused: "The model declined to review this configuration.",
     aiTimeout: (seconds) => `No answer for ${seconds} s. Set CTXMEDIC_AI_TIMEOUT_MS to wait longer.`,
     goodbye: "Get well soon! Follow-up: ctxmedic checkup",
+    contradictionsTitle: "Contradictions",
+    rewritesTitle: (tokens) => `Shorter wording (saves ${tokens} tokens per request)`,
+    droppedSuggestions: (n) => `${n} suggestion(s) dropped: they pointed at lines that do not exist or misquoted them.`,
+    suggestionsOnly: "Suggestions only: no file was changed. Edit the lines yourself, then run `ctxmedic checkup`.",
     cancelled: "Cancelled",
     tokenBudget: "Token budget by section",
     noTokenBudget: "No instruction, rule or skill files to measure.",

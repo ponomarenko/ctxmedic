@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Finding } from "@ctxmedic/core";
-import { askAi, checkup, DEFAULT_SCAN, diagnose, healthScore, loadHistory, resolveLang, scanSettings, treat } from "@ctxmedic/clinical";
+import { askAi, buildConsult, checkup, ConsultAdvice, DEFAULT_SCAN, diagnose, healthScore, loadHistory, parseConsultAnswer, resolveLang, scanSettings, treat } from "@ctxmedic/clinical";
 
 const f = (ruleId: Finding["ruleId"], severity: Finding["severity"], extra: Partial<Finding> = {}): Finding => ({ ruleId, severity, message: ruleId, files: [], data: {}, ...extra });
 
@@ -179,5 +179,78 @@ describe("consult --ai", () => {
     await withApi(null, { CTXMEDIC_AI_TIMEOUT_MS: "50" }, async () => {
       await expect(askAi("anthropic", "hi")).rejects.toThrow("timeout");
     });
+  });
+});
+
+describe("consult --ai: contradictions and verbose phrasing (#69)", () => {
+  const KEY = "sk-ant-api03-" + "a1B2c3D4".repeat(5);
+  const claude = ["# Project", "- Always use tabs for indentation.", "- In order to make sure that the build passes, you should always run the tests before you push.", `- Deploy key: ${KEY}`].join("\n");
+  const agents = ["# Agents", "- Indent with 2 spaces."].join("\n");
+  const project = () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-consult-"));
+    fs.writeFileSync(path.join(root, "CLAUDE.md"), claude);
+    fs.writeFileSync(path.join(root, "AGENTS.md"), agents);
+    return root;
+  };
+
+  it("asks both questions, numbers the lines, lists known findings, and sends no secret", async () => {
+    process.env.CTXMEDIC_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-home-"));
+    const root = project();
+    const report = await checkup({ root, lang: "en", finops: false, global: false, record: false });
+    const { prompt, files } = await buildConsult(root, report);
+    expect(prompt).toContain("1. Contradictions:");
+    expect(prompt).toContain("2. Verbose phrasing:");
+    expect(prompt).toContain("```json");
+    expect(prompt).toContain("   2| - Always use tabs for indentation.");
+    expect(prompt).toContain("[CRIT_SECRET_LEAK]"); // static findings go along, so the model does not repeat them
+    expect(prompt).not.toContain("a1B2c3D4a1B2c3D4");
+    expect(files["CLAUDE.md"]).not.toContain("a1B2c3D4a1B2c3D4"); // the copy used to check answers is redacted too
+    expect(prompt.indexOf("Questions:")).toBe(0); // a long config cut at the size limit never cuts the questions
+  });
+
+  const files = { "CLAUDE.md": claude, "AGENTS.md": agents };
+  const answer = (json: unknown) => `Two problems.\n\n\`\`\`json\n${JSON.stringify(json)}\n\`\`\`\n`;
+
+  it("keeps suggestions that point at real lines and counts the tokens each rewrite saves", () => {
+    const long = "In order to make sure that the build passes, you should always run the tests before you push.";
+    const r = parseConsultAnswer(
+      answer({
+        contradictions: [{ a: { file: "CLAUDE.md", line: 2 }, b: { file: "AGENTS.md", line: 2 }, problem: "Tabs vs. 2 spaces." }],
+        rewrites: [{ file: "CLAUDE.md", line: 3, original: long, rewrite: "Run the tests before you push.", reason: "Same rule, fewer words." }],
+      }),
+      files,
+    );
+    expect(r.prose).toBe("Two problems.");
+    expect(r.advice.contradictions).toEqual([{ a: { file: "CLAUDE.md", line: 2 }, b: { file: "AGENTS.md", line: 2 }, problem: "Tabs vs. 2 spaces." }]);
+    expect(r.advice.rewrites).toHaveLength(1);
+    expect(r.advice.rewrites[0]!.tokensSaved).toBeGreaterThan(10);
+    expect(r.dropped).toBe(0);
+    expect(ConsultAdvice.parse(r.advice)).toEqual(r.advice); // matches the contract
+  });
+
+  it("drops invented lines, misquotes, self-contradictions and rewrites that save nothing", () => {
+    const r = parseConsultAnswer(
+      answer({
+        contradictions: [
+          { a: { file: "CLAUDE.md", line: 99 }, b: { file: "AGENTS.md", line: 2 }, problem: "no such line" },
+          { a: { file: "GHOST.md", line: 1 }, b: { file: "AGENTS.md", line: 2 }, problem: "no such file" },
+          { a: { file: "CLAUDE.md", line: 2 }, b: { file: "CLAUDE.md", line: 2 }, problem: "same line" },
+          { a: { file: "CLAUDE.md", line: 2 }, problem: "missing b" },
+        ],
+        rewrites: [
+          { file: "CLAUDE.md", line: 2, original: "Never use tabs.", rewrite: "Tabs.", reason: "misquote" },
+          { file: "CLAUDE.md", line: 2, original: "Always use tabs for indentation.", rewrite: "Always use tabs for all of the indentation, everywhere.", reason: "longer" },
+        ],
+      }),
+      files,
+    );
+    expect(r.advice).toEqual({ contradictions: [], rewrites: [] });
+    expect(r.dropped).toBe(6);
+  });
+
+  it("keeps the prose and returns empty advice when the JSON is missing or broken", () => {
+    expect(parseConsultAnswer("Looks fine.", files)).toEqual({ prose: "Looks fine.", advice: { contradictions: [], rewrites: [] }, dropped: 0 });
+    expect(parseConsultAnswer("Review.\n```json\n{not json\n```", files).advice).toEqual({ contradictions: [], rewrites: [] });
+    expect(parseConsultAnswer("Review.\n```json\n[1, 2]\n```", files).prose).toBe("Review.");
   });
 });

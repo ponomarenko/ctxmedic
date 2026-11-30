@@ -1,5 +1,5 @@
 import pc from "picocolors";
-import { DEFAULT_SCAN, messages, t, type ClinicalDiagnosis, type ClinicalReport, type Lang, type Visit } from "@ctxmedic/clinical";
+import { DEFAULT_SCAN, messages, t, type ClinicalDiagnosis, type ClinicalReport, type ConsultAdvice, type Lang, type Visit } from "@ctxmedic/clinical";
 import type { FileBudget, FinOpsReport, RuleInfo, SectionType } from "@ctxmedic/core";
 
 const COLOR = { resuscitation: pc.red, therapy: pc.yellow, preventive: pc.green } as const;
@@ -152,5 +152,26 @@ export function tokenBudget(files: FileBudget[], lang: Lang): string {
       out.push(`  ${" ".repeat(w)}${pc.yellow(`✂ ${m.trimmable(n(f.trimmableTokens))}`)}${blocks.length ? pc.dim(`: ${blocks.join(", ")}${more}`) : ""}`);
     }
   }
+  return out.join("\n");
+}
+
+/** `consult --ai`: the prose review, then the checked contradictions and rewrites (#69). Nothing is written. */
+export function consultAnswer(a: { prose: string; advice: ConsultAdvice; dropped: number }, lang: Lang): string {
+  const m = messages(lang).cli;
+  const ref = (r: { file: string; line: number }) => pc.cyan(`${r.file}:${r.line}`);
+  const out = [a.prose];
+  const { contradictions, rewrites } = a.advice;
+  if (contradictions.length) {
+    out.push("", pc.bold(m.contradictionsTitle));
+    for (const c of contradictions) out.push(`  ${ref(c.a)} ↔ ${ref(c.b)}  ${c.problem}`);
+  }
+  if (rewrites.length) {
+    const total = rewrites.reduce((n, r) => n + r.tokensSaved, 0);
+    out.push("", pc.bold(m.rewritesTitle(total.toLocaleString("en"))));
+    for (const r of rewrites)
+      out.push(`  ${ref(r)} ${pc.green(`-${r.tokensSaved}`)}`, `    ${pc.red(`- ${r.original.trim()}`)}`, `    ${pc.green(`+ ${r.rewrite.trim()}`)}`, ...(r.reason ? [`    ${pc.dim(r.reason)}`] : []));
+  }
+  if (a.dropped) out.push("", pc.yellow(m.droppedSuggestions(a.dropped)));
+  if (contradictions.length || rewrites.length) out.push("", pc.dim(m.suggestionsOnly));
   return out.join("\n");
 }

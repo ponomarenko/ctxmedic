@@ -82,3 +82,27 @@ export const ClinicalReport = z.object({
   unlocked: z.array(UnlockedRule).default([]),
 });
 export type ClinicalReport = z.infer<typeof ClinicalReport>;
+
+/** A line in a configuration file the consult prompt showed, 1-based. */
+export const LineRef = z.object({ file: z.string(), line: z.number().int().positive() });
+export type LineRef = z.infer<typeof LineRef>;
+
+/**
+ * What `consult --ai` returns besides its prose review (#69, ADR-036): checked against the files that were sent, so
+ * every reference points at a real line. Suggestions only; nothing is written.
+ */
+export const ConsultAdvice = z.object({
+  contradictions: z.array(z.object({ a: LineRef, b: LineRef, problem: z.string() })).default([]),
+  rewrites: z
+    .array(
+      LineRef.extend({
+        original: z.string(),
+        rewrite: z.string(),
+        reason: z.string().default(""),
+        /** Tokens the rewrite saves on every request that loads the file. */
+        tokensSaved: z.number().int().positive(),
+      }),
+    )
+    .default([]),
+});
+export type ConsultAdvice = z.infer<typeof ConsultAdvice>;

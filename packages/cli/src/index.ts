@@ -7,8 +7,9 @@ import pc from "picocolors";
 import {
   aiTimeoutMs,
   askAi,
-  buildConsultPrompt,
+  buildConsult,
   checkup,
+  parseConsultAnswer,
   detectProvider,
   loadAnamnesis,
   loadHistory,
@@ -197,7 +198,7 @@ common(program.command("consult [path]").description("interactive appointment: a
     if (o.ai) {
       const provider = await detectProvider();
       if (!provider) return p.outro(m.noAiProvider);
-      const prompt = await buildConsultPrompt(c.root, r);
+      const { prompt, files } = await buildConsult(c.root, r);
       if (provider !== "ollama") {
         const ok = await p.confirm({ message: m.confirmSend(prompt.length, provider), initialValue: false });
         if (p.isCancel(ok) || !ok) return p.outro(m.nothingSent);
@@ -211,7 +212,8 @@ common(program.command("consult [path]").description("interactive appointment: a
         console.log(res);
       } else {
         s.stop(res.model ? m.answeredBy(res.model) : m.secondOpinion);
-        console.log(res.refused ? m.aiRefused : res.text);
+        if (res.refused) console.log(m.aiRefused);
+        else console.log(render.consultAnswer(parseConsultAnswer(res.text, files), c.lang));
       }
     }
     p.outro(m.goodbye);

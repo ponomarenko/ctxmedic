@@ -51,12 +51,12 @@ npx ctxmedic checkup
 | `ctxmedic treat RX-01` | Apply one prescription. `--all`, `--dry-run`, `--force`, `-y`. |
 | `ctxmedic restore [backup\|latest]` | Undo a fix from `.ctxmedic/backups`. No argument lists backups. `--dry-run`, `--force`. |
 | `ctxmedic savings` | FinOps only: spend, run rate, cache hit ratio, savings. |
-| `ctxmedic consult [--ai]` | Interactive appointment: your priorities, budget and main tool shape the treatment plan. `--ai` asks local Ollama or your own Anthropic/OpenAI key for a second opinion. |
+| `ctxmedic consult [--ai]` | Interactive appointment: your priorities, budget and main tool shape the treatment plan. `--ai` asks local Ollama or your own Anthropic/OpenAI key for a second opinion: instructions that contradict each other (with both lines) and wordy lines with shorter rewrites and the tokens each saves. Suggestions only; no file is changed. |
 | `ctxmedic history` | Health Score over time. |
 | `ctxmedic rules [path]` | Every rule with its effective level and the options `ctxmedic.config.json` changed. `--json`. |
 | `ctxmedic ui` | Local Web UI on `127.0.0.1`: dashboard, diagnoses, FinOps, config graph. |
 
-Common options: `--days 30`, `--no-finops`, `--no-global`.
+Common options: `--days 30`, `--no-finops`, `--no-global`, `--unlock <rules>` (see [locked rules](docs/rules/WARN_LOCKED_SETTING.md)).
 
 ## GitHub Action
 
