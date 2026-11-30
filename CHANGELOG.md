@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/ponomarenko/ctxmedic/compare/v0.22.0...v0.23.0) (2026-11-30)
+
+
+### Features
+
+* **finops:** FIN_REPEATED_COMMAND flags commands re-run with nothing changed in between ([#141](https://github.com/ponomarenko/ctxmedic/issues/141)) ([774ea51](https://github.com/ponomarenko/ctxmedic/commit/774ea515654abc133620b004d62c7ba7aba0d46d))
+
 ## [0.22.0](https://github.com/ponomarenko/ctxmedic/compare/v0.21.0...v0.22.0) (2026-11-30)
 
 
