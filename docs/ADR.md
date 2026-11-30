@@ -583,3 +583,30 @@ the parse has to see them, but nothing else may keep them.
   outputs, images, URLs, skills, re-reads after compaction) follow the same
   shape: a small tracker fed by both parsers, aggregates in `SessionStats`,
   the contract in `finopsMeta`.
+
+## ADR-038 Repeated commands: streaks with nothing changed in between
+`FIN_REPEATED_COMMAND` (#71) follows the tracker pattern of ADR-037
+(`CommandTracker` in `packages/finops/src/commands.ts`, aggregates in
+`SessionStats.commands`, cache version 5).
+
+- **A repeat needs no change in between.** The issue counts runs per session;
+  counted that way, the healthy edit-test-edit-test loop would be the top
+  finding of every session. A run is a repeat only when nothing changed since
+  the previous run of the same command. Changes are edit tools,
+  `apply_patch`, and shell commands that change files or the checkout
+  (`changesWorkspace`: file operations, `--write`/`--fix`, redirects,
+  mutating git commands, package installs). The finding's `count` is the
+  longest such streak, and `minRuns` (default 3) applies to it.
+- **One command, several spellings.** `normalizeCommand` collapses spaces and
+  drops `2>&1` and trailing view-only stages (`| tail`, `| head`, `| less`,
+  `| more`, `| cat`). Filters such as `| wc` or `| grep` change the output and
+  stay. Pipes are split without shell quoting (`shortcut:`).
+- **Reads stay with FIN_REPEATED_READ.** A Codex shell command that reads a
+  file goes to the read tracker, everything else to the command tracker, so a
+  `cat` repeated twice is not reported twice.
+- **One finding per command**, top `maxFindings` (default 5) by cost, which is
+  estimated as in ADR-037. Commands are stored normalized, secrets redacted,
+  at most 200 characters; output never.
+- **Known over-count:** output that changes without a file change (polling
+  CI, `git log` after an outside commit) looks like a repeat. The threshold
+  and the option cover the common polling case.

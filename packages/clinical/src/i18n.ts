@@ -207,6 +207,13 @@ const en: Messages = {
       action: (f) =>
         `Read once and refer back: give reads a line range (offset and limit), read the symbol instead of the whole file, or turn on a read cache in the harness. Most repeated: ${d(f, "worstFile")} (${n(d(f, "worstRepeats"))} repeats).`,
     },
+    FIN_REPEATED_COMMAND: {
+      name: "Checking Compulsion",
+      prognosis: (f) =>
+        `\`${d(f, "command")}\` ran ${n(d(f, "count"))} times in a row with no file changed in between. Each run returns output the agent already has: ${n(d(f, "wastedTokens"))} tokens again, carried on every later step.`,
+      action: (f) =>
+        `Run it once and keep the result: pipe long output through \`| tail -n 50\`, save it to a file the agent can read in parts, or tell the agent in its instructions to re-run \`${d(f, "command")}\` only after a change.`,
+    },
     FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",
       prognosis: (f) => `${d(f, "harness")} indexes build output and lockfiles. Search results fill with junk and retrieval burns tokens.`,

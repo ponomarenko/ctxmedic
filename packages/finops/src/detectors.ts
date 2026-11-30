@@ -195,4 +195,37 @@ export const repeatedRead = detector("FIN_REPEATED_READ", ({ sessions, days, roo
   ];
 });
 
-export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead] as Detector[];
+export const repeatedCommand = detector("FIN_REPEATED_COMMAND", ({ sessions, days }, { minRuns, maxFindings }) => {
+  const byCmd = new Map<string, { streak: number; runs: number; repeats: number; wasted: number; carried: number; sessions: number; usd: number }>();
+  for (const s of sessions) {
+    const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    for (const c of s.commands ?? []) {
+      if (c.streak < minRuns) continue; // a re-run or two after looking elsewhere is normal; a streak is not
+      const e = byCmd.get(c.command) ?? { streak: 0, runs: 0, repeats: 0, wasted: 0, carried: 0, sessions: 0, usd: 0 };
+      e.streak = Math.max(e.streak, c.streak);
+      e.runs += c.runs;
+      e.repeats += c.repeats;
+      e.wasted += c.wastedTokens;
+      e.carried += c.carriedTokens;
+      e.sessions++;
+      e.usd += (c.wastedTokens * p.cacheWrite + c.carriedTokens * p.cacheRead) / 1e6;
+      byCmd.set(c.command, e);
+    }
+  }
+  return [...byCmd]
+    .sort((a, b) => b[1].usd - a[1].usd || b[1].streak - a[1].streak || a[0].localeCompare(b[0]))
+    .slice(0, maxFindings)
+    .map(([command, e]) => {
+      const usd = monthly(e.usd, days);
+      return {
+        ruleId: "FIN_REPEATED_COMMAND" as const,
+        severity: sev(usd),
+        message: `\`${command}\` ran ${e.streak} times in a row with nothing changed in between (${e.sessions} session(s), ${e.repeats} repeat(s), ${e.wasted.toLocaleString("en")} output tokens again)`,
+        files: [],
+        data: { command, count: e.streak, runs: e.runs, repeats: e.repeats, sessions: e.sessions, wastedTokens: e.wasted, carriedTokens: e.carried, days },
+        monthlySavingsUsd: round(usd),
+      };
+    });
+});
+
+export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand] as Detector[];

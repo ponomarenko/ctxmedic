@@ -27,6 +27,7 @@ Rules with `FIN_` read your local session logs; the others read config files.
 | [`FIN_CONTEXT_SNOWBALL`](FIN_CONTEXT_SNOWBALL.md) | Compact or clear long sessions | `suggestion` |  | ✔ |
 | [`FIN_CACHE_MISS`](FIN_CACHE_MISS.md) | Keep the prompt cache warm | `suggestion` |  | ✔ |
 | [`FIN_REPEATED_READ`](FIN_REPEATED_READ.md) | Do not read the same unchanged file twice in one session | `suggestion` |  | ✔ |
+| [`FIN_REPEATED_COMMAND`](FIN_REPEATED_COMMAND.md) | Do not re-run a command when nothing changed since its last run | `suggestion` |  | ✔ |
 
 ## Configuring rules
 

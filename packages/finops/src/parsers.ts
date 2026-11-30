@@ -3,6 +3,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { countTokens } from "@ctxmedic/core";
 import { costOf } from "./pricing.js";
+import { CommandTracker, type CommandRuns } from "./commands.js";
 import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads } from "./reads.js";
 
 export interface Usage {
@@ -31,6 +32,8 @@ export interface SessionStats {
   heavyExcessTokens: number;
   /** Files read again while unchanged (FIN_REPEATED_READ); aggregates only, no tool inputs or outputs. */
   reads: FileReads[];
+  /** Shell commands run again with nothing changed in between (FIN_REPEATED_COMMAND); aggregates only. */
+  commands: CommandRuns[];
 }
 
 export const SNOWBALL_CONTEXT = 100_000;
@@ -39,7 +42,7 @@ export const HEALTHY_CONTEXT = 40_000;
 const MCP = /^mcp__(.+?)(?:__|$)/;
 
 function blank(file: string, harness: SessionStats["harness"]): SessionStats {
-  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [] };
+  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], commands: [] };
 }
 
 function addStep(s: SessionStats, model: string, u: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number }) {
@@ -92,11 +95,17 @@ export async function parseClaude(file: string): Promise<SessionStats> {
   const s = blank(file, "claude-code");
   const steps = new Map<string, { model: string; usage: any }>();
   const reads = new ReadTracker();
+  const cmds = new CommandTracker();
   for await (const l of lines(file)) {
     stamp(s, l.timestamp);
     if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary) s.compactions++, reads.compacted();
     if (l.type === "user" && Array.isArray(l.message?.content))
-      for (const c of l.message.content) if (c?.type === "tool_result") reads.result(c.tool_use_id, resultText(c.content), steps.size, c.is_error === true);
+      for (const c of l.message.content)
+        if (c?.type === "tool_result") {
+          const text = resultText(c.content);
+          reads.result(c.tool_use_id, text, steps.size, c.is_error === true);
+          cmds.result(c.tool_use_id, text, steps.size);
+        }
     // The request shape lists the tool definitions sent with every request.
     if (l.type === "api-request-shape" && Array.isArray(l.shape?.tools)) {
       const defs: Record<string, unknown[]> = {};
@@ -116,10 +125,12 @@ export async function parseClaude(file: string): Promise<SessionStats> {
       mcp(s, c.name);
       const input = c.input ?? {};
       if (c.name === "Read" && typeof input.file_path === "string") reads.readCall(c.id, input.file_path, `${input.offset ?? ""}:${input.limit ?? ""}`);
-      else if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(c.name)) reads.changed(input.file_path ?? input.notebook_path);
+      else if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(c.name)) reads.changed(input.file_path ?? input.notebook_path), cmds.changed();
+      else if (c.name === "Bash" && typeof input.command === "string") cmds.call(c.id, input.command);
     }
   }
   s.reads = reads.finish(steps.size);
+  s.commands = cmds.finish(steps.size);
   for (const { model, usage: u } of steps.values())
     addStep(s, model, {
       input: u.input_tokens ?? 0,
@@ -137,10 +148,11 @@ export async function parseCodex(file: string): Promise<SessionStats> {
   let model = "gpt-5";
   let lastTotal = -1;
   const reads = new ReadTracker();
+  const cmds = new CommandTracker();
   for await (const l of lines(file)) {
     stamp(s, l.timestamp);
     const p = l.payload ?? {};
-    if (l.type === "response_item") codexReads(reads, p, s.steps);
+    if (l.type === "response_item") codexTools(reads, cmds, p, s.steps);
     if (l.type === "turn_context" && typeof p.model === "string") model = p.model;
     else if (l.type === "compacted") s.compactions++, reads.compacted();
     else if (l.type === "response_item" && p.type === "additional_tools" && Array.isArray(p.tools))
@@ -159,13 +171,25 @@ export async function parseCodex(file: string): Promise<SessionStats> {
     }
   }
   s.reads = reads.finish(s.steps);
+  s.commands = cmds.finish(s.steps);
   return s;
 }
 
-/** Codex reads files through the shell (`cat`, `sed -n`, `nl -ba`) and changes them with `apply_patch`. */
-function codexReads(reads: ReadTracker, p: any, step: number) {
-  if (p.type === "function_call_output" || p.type === "custom_tool_call_output") return reads.result(p.call_id, resultText(p.output), step);
-  if (p.type === "custom_tool_call" && p.name === "apply_patch") return void patchedFiles(String(p.input ?? "")).forEach((f) => reads.changed(f));
+/**
+ * Codex tool calls: it reads files through the shell (`cat`, `sed -n`, `nl -ba`), runs commands with `shell` or
+ * `exec_command`, and changes files with `apply_patch`.
+ */
+function codexTools(reads: ReadTracker, cmds: CommandTracker, p: any, step: number) {
+  if (p.type === "function_call_output" || p.type === "custom_tool_call_output") {
+    const text = resultText(p.output);
+    reads.result(p.call_id, text, step);
+    return cmds.result(p.call_id, text, step);
+  }
+  const patched = (files: string[]) => {
+    for (const f of files) reads.changed(f);
+    cmds.changed();
+  };
+  if (p.type === "custom_tool_call" && p.name === "apply_patch") return patched(patchedFiles(String(p.input ?? "")));
   if (p.type !== "function_call") return;
   let args: any = {};
   try {
@@ -173,13 +197,16 @@ function codexReads(reads: ReadTracker, p: any, step: number) {
   } catch {
     return;
   }
-  if (p.name === "apply_patch") return void patchedFiles(String(args.input ?? ""), args.workdir).forEach((f) => reads.changed(f));
+  if (p.name === "apply_patch") return patched(patchedFiles(String(args.input ?? ""), args.workdir));
   // `shell` takes argv (["bash", "-lc", "script"]); `exec_command` takes a command line.
   const argv = args.command ?? args.cmd;
   const script = Array.isArray(argv) ? (argv[0] === "bash" || argv[0] === "sh" || argv[0] === "zsh" ? String(argv.at(-1)) : argv.join(" ")) : String(argv ?? "");
-  if (script.trimStart().startsWith("apply_patch")) return void patchedFiles(script, args.workdir).forEach((f) => reads.changed(f));
+  if (!script.trim()) return;
+  if (script.trimStart().startsWith("apply_patch")) return patched(patchedFiles(script, args.workdir));
   const read = shellRead(script, args.workdir);
   if (read) reads.readCall(p.call_id, read.path, read.range);
+  // A file read is FIN_REPEATED_READ's; every other command is tracked here.
+  else cmds.call(p.call_id, script);
 }
 
 /** Cursor agent transcripts carry no token usage: steps and tool calls only (best effort). */
