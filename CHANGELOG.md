@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/ponomarenko/ctxmedic/compare/v0.19.0...v0.20.0) (2026-11-30)
+
+
+### Features
+
+* **core:** lock security rules against project config ([#135](https://github.com/ponomarenko/ctxmedic/issues/135)) ([ee7377e](https://github.com/ponomarenko/ctxmedic/commit/ee7377eb5670cf7d9582dd2521882f3bc3b85aac))
+
 ## [0.19.0](https://github.com/ponomarenko/ctxmedic/compare/v0.18.0...v0.19.0) (2026-11-29)
 
 
