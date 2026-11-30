@@ -55,7 +55,7 @@ checks become rules; semantic judgment stays in `consult --ai`.
 - [x] No-effect instructions ("write clean code"), info level (#66)
 - [x] Token budget by section type (rules, examples, tables, decoration), with trimmable parts flagged (#67)
 - [x] Skills: per-skill token budget and overlapping skill triggers (#68)
-- [ ] `consult --ai`: ask for contradictions and verbose phrasing, with suggested rewrites (#69)
+- [x] `consult --ai`: ask for contradictions and verbose phrasing, with suggested rewrites (#69)
 
 ## v0.6 Session waste
 
