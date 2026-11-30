@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/ponomarenko/ctxmedic/compare/v0.20.0...v0.21.0) (2026-11-30)
+
+
+### Features
+
+* **clinical:** consult --ai asks for contradictions and shorter rewrites, checked against the files ([#137](https://github.com/ponomarenko/ctxmedic/issues/137)) ([6b8eb7c](https://github.com/ponomarenko/ctxmedic/commit/6b8eb7ca625c25afb148f5ebd53cfb8eb3ed1a00))
+
 ## [0.20.0](https://github.com/ponomarenko/ctxmedic/compare/v0.19.0...v0.20.0) (2026-11-30)
 
 
