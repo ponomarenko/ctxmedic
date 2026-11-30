@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/ponomarenko/ctxmedic/compare/v0.21.0...v0.22.0) (2026-11-30)
+
+
+### Features
+
+* **finops:** FIN_REPEATED_READ flags reads of files that had not changed ([#139](https://github.com/ponomarenko/ctxmedic/issues/139)) ([50b6158](https://github.com/ponomarenko/ctxmedic/commit/50b6158fb8479b381280b0c68390d8e46e925f91))
+
 ## [0.21.0](https://github.com/ponomarenko/ctxmedic/compare/v0.20.0...v0.21.0) (2026-11-30)
 
 
