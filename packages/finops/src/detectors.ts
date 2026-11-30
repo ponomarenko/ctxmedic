@@ -148,4 +148,51 @@ export const cacheMiss = detector("FIN_CACHE_MISS", ({ sessions, days }, { minHi
   return out;
 });
 
-export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss] as Detector[];
+/** Where a path is shown from: project-relative inside the project, as logged elsewhere. */
+const shown = (root: string, p: string) => {
+  const rel = path.relative(root, p);
+  return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel : p;
+};
+
+export const repeatedRead = detector("FIN_REPEATED_READ", ({ sessions, days, root }, { minRepeats }) => {
+  const byFile = new Map<string, { repeats: number; wasted: number; carried: number }>();
+  let usd = 0;
+  let repeats = 0;
+  let wasted = 0;
+  let carried = 0;
+  let affected = 0;
+  for (const s of sessions) {
+    const reads = s.reads ?? []; // sessions parsed before #70 have none
+    if (!reads.length) continue;
+    affected++;
+    const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    for (const r of reads) {
+      repeats += r.repeats;
+      wasted += r.wastedTokens;
+      carried += r.carriedTokens;
+      // A repeated result is written to the cache once, then read back on every later step.
+      usd += (r.wastedTokens * p.cacheWrite + r.carriedTokens * p.cacheRead) / 1e6;
+      const f = byFile.get(r.path) ?? { repeats: 0, wasted: 0, carried: 0 };
+      f.repeats += r.repeats;
+      f.wasted += r.wastedTokens;
+      f.carried += r.carriedTokens;
+      byFile.set(r.path, f);
+    }
+  }
+  if (repeats < minRepeats) return [];
+  usd = monthly(usd, days);
+  const top = [...byFile].sort((a, b) => b[1].wasted - a[1].wasted || b[1].repeats - a[1].repeats);
+  const [worstPath, worst] = top[0]!;
+  return [
+    {
+      ruleId: "FIN_REPEATED_READ",
+      severity: sev(usd),
+      message: `${repeats} repeated read(s) of unchanged files in ${affected} session(s) put ${wasted.toLocaleString("en")} tokens into context again`,
+      files: top.slice(0, 5).map(([p]) => shown(root, p)),
+      data: { repeats, files: byFile.size, sessions: affected, wastedTokens: wasted, carriedTokens: carried, worstFile: shown(root, worstPath), worstRepeats: worst.repeats, days },
+      monthlySavingsUsd: round(usd),
+    },
+  ];
+});
+
+export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead] as Detector[];

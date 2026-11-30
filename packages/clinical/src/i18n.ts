@@ -200,6 +200,13 @@ const en: Messages = {
           ? `Move ${d(f, "kind") === "section" ? "the section" : "the line"} at ${f.files[0]}:${f.line} into the folder-scoped file of each harness: ${d(f, "targets")}.`
           : `Move ${d(f, "kind") === "section" ? "the section" : "the line"} at ${f.files[0]}:${f.line} into a file that loads only for ${d(f, "folder")}/; this harness has no folder-scoped rules ctxmedic knows of.`,
     },
+    FIN_REPEATED_READ: {
+      name: "Perseveration",
+      prognosis: (f) =>
+        `${n(d(f, "repeats"))} reads of files that had not changed put ${n(d(f, "wastedTokens"))} tokens into context a second time. Each copy then rides along on every later step (${n(d(f, "carriedTokens"))} token-steps in ${d(f, "days")} days).`,
+      action: (f) =>
+        `Read once and refer back: give reads a line range (offset and limit), read the symbol instead of the whole file, or turn on a read cache in the harness. Most repeated: ${d(f, "worstFile")} (${n(d(f, "worstRepeats"))} repeats).`,
+    },
     FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",
       prognosis: (f) => `${d(f, "harness")} indexes build output and lockfiles. Search results fill with junk and retrieval burns tokens.`,

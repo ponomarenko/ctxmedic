@@ -141,7 +141,7 @@ describe("fallback pricing", () => {
     const known = costOf("claude-sonnet-4-5", u);
     expect(costOf("gpt-6-luna", u)).toBe(known); // fallback = Sonnet-class
     const usage = (model: string) => ({ steps: 1, ...u, costUsd: costOf(model, u) });
-    const s = { file: "a", harness: "codex" as const, steps: 2, models: { "gpt-6-luna": usage("gpt-6-luna"), "gpt-5": usage("gpt-5") }, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0 };
+    const s = { file: "a", harness: "codex" as const, steps: 2, models: { "gpt-6-luna": usage("gpt-6-luna"), "gpt-5": usage("gpt-5") }, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [] };
     const r = buildReport([s], { days: 30, root: os.tmpdir(), files: [] });
     expect(r.byModel.filter((m) => m.estimated).map((m) => m.model)).toEqual(["gpt-6-luna"]);
   });

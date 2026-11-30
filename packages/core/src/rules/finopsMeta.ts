@@ -12,6 +12,7 @@ export const CACHE_HIT_TARGET = 0.7;
 export const CACHE_MIN_TOKENS = 1_000_000;
 export const OVERKILL_MAX_STEPS = 2;
 export const OVERKILL_MIN_SESSIONS = 3;
+export const REPEATED_READ_MIN = 1;
 
 const posInt = (d: number) => z.number().int().positive().default(d);
 const ratio = (d: number) => z.number().min(0).max(1).default(d);
@@ -23,6 +24,7 @@ export const FinOptions = {
   FIN_CACHE_MISS: z
     .object({ minHitRatio: ratio(CACHE_HIT_MIN), targetHitRatio: ratio(CACHE_HIT_TARGET), minTokens: posInt(CACHE_MIN_TOKENS) })
     .refine((o) => o.targetHitRatio >= o.minHitRatio, { message: "targetHitRatio must be at least minHitRatio" }),
+  FIN_REPEATED_READ: z.object({ minRepeats: posInt(REPEATED_READ_MIN) }),
 };
 export type FinId = keyof typeof FinOptions;
 export type FinOptionsOf<K extends FinId> = z.infer<(typeof FinOptions)[K]>;
@@ -40,4 +42,5 @@ export const finopsMeta = {
   FIN_MODEL_OVERKILL: meta("FIN_MODEL_OVERKILL", "Route one-shot tasks to a cheaper model"),
   FIN_CONTEXT_SNOWBALL: meta("FIN_CONTEXT_SNOWBALL", "Compact or clear long sessions"),
   FIN_CACHE_MISS: meta("FIN_CACHE_MISS", "Keep the prompt cache warm"),
+  FIN_REPEATED_READ: meta("FIN_REPEATED_READ", "Do not read the same unchanged file twice in one session"),
 } satisfies { [K in FinId]: RuleMeta<FinOptionsOf<K>> };

@@ -26,6 +26,7 @@ Rules with `FIN_` read your local session logs; the others read config files.
 | [`FIN_MODEL_OVERKILL`](FIN_MODEL_OVERKILL.md) | Route one-shot tasks to a cheaper model | `suggestion` |  | ✔ |
 | [`FIN_CONTEXT_SNOWBALL`](FIN_CONTEXT_SNOWBALL.md) | Compact or clear long sessions | `suggestion` |  | ✔ |
 | [`FIN_CACHE_MISS`](FIN_CACHE_MISS.md) | Keep the prompt cache warm | `suggestion` |  | ✔ |
+| [`FIN_REPEATED_READ`](FIN_REPEATED_READ.md) | Do not read the same unchanged file twice in one session | `suggestion` |  | ✔ |
 
 ## Configuring rules
 

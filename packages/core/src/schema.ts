@@ -25,6 +25,7 @@ export const BuiltinRuleId = z.enum([
   "FIN_MODEL_OVERKILL",
   "FIN_CONTEXT_SNOWBALL",
   "FIN_CACHE_MISS",
+  "FIN_REPEATED_READ",
 ]);
 export type BuiltinRuleId = z.infer<typeof BuiltinRuleId>;
 

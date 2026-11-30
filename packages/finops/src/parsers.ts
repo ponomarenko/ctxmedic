@@ -3,6 +3,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { countTokens } from "@ctxmedic/core";
 import { costOf } from "./pricing.js";
+import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads } from "./reads.js";
 
 export interface Usage {
   steps: number;
@@ -28,6 +29,8 @@ export interface SessionStats {
   /** Steps whose prompt context exceeded SNOWBALL_CONTEXT, and the tokens above the healthy baseline. */
   heavySteps: number;
   heavyExcessTokens: number;
+  /** Files read again while unchanged (FIN_REPEATED_READ); aggregates only, no tool inputs or outputs. */
+  reads: FileReads[];
 }
 
 export const SNOWBALL_CONTEXT = 100_000;
@@ -36,7 +39,7 @@ export const HEALTHY_CONTEXT = 40_000;
 const MCP = /^mcp__(.+?)(?:__|$)/;
 
 function blank(file: string, harness: SessionStats["harness"]): SessionStats {
-  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0 };
+  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [] };
 }
 
 function addStep(s: SessionStats, model: string, u: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number }) {
@@ -88,9 +91,12 @@ const stamp = (s: SessionStats, ts: unknown) => {
 export async function parseClaude(file: string): Promise<SessionStats> {
   const s = blank(file, "claude-code");
   const steps = new Map<string, { model: string; usage: any }>();
+  const reads = new ReadTracker();
   for await (const l of lines(file)) {
     stamp(s, l.timestamp);
-    if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary) s.compactions++;
+    if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary) s.compactions++, reads.compacted();
+    if (l.type === "user" && Array.isArray(l.message?.content))
+      for (const c of l.message.content) if (c?.type === "tool_result") reads.result(c.tool_use_id, resultText(c.content), steps.size, c.is_error === true);
     // The request shape lists the tool definitions sent with every request.
     if (l.type === "api-request-shape" && Array.isArray(l.shape?.tools)) {
       const defs: Record<string, unknown[]> = {};
@@ -105,8 +111,15 @@ export async function parseClaude(file: string): Promise<SessionStats> {
     if (msg.model === "<synthetic>") continue;
     // One API response is logged as several lines (one per content block) sharing message.id.
     steps.set(msg.id ?? l.uuid, { model: msg.model ?? "unknown", usage: msg.usage });
-    for (const c of Array.isArray(msg.content) ? msg.content : []) if (c?.type === "tool_use") mcp(s, c.name);
+    for (const c of Array.isArray(msg.content) ? msg.content : []) {
+      if (c?.type !== "tool_use") continue;
+      mcp(s, c.name);
+      const input = c.input ?? {};
+      if (c.name === "Read" && typeof input.file_path === "string") reads.readCall(c.id, input.file_path, `${input.offset ?? ""}:${input.limit ?? ""}`);
+      else if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(c.name)) reads.changed(input.file_path ?? input.notebook_path);
+    }
   }
+  s.reads = reads.finish(steps.size);
   for (const { model, usage: u } of steps.values())
     addStep(s, model, {
       input: u.input_tokens ?? 0,
@@ -123,11 +136,13 @@ export async function parseCodex(file: string): Promise<SessionStats> {
   const s = blank(file, "codex");
   let model = "gpt-5";
   let lastTotal = -1;
+  const reads = new ReadTracker();
   for await (const l of lines(file)) {
     stamp(s, l.timestamp);
     const p = l.payload ?? {};
+    if (l.type === "response_item") codexReads(reads, p, s.steps);
     if (l.type === "turn_context" && typeof p.model === "string") model = p.model;
-    else if (l.type === "compacted") s.compactions++;
+    else if (l.type === "compacted") s.compactions++, reads.compacted();
     else if (l.type === "response_item" && p.type === "additional_tools" && Array.isArray(p.tools))
       // Each MCP server is one `mcp__<server>` namespace holding its tool definitions.
       schemas(s, Object.fromEntries(p.tools.flatMap((ns: any) => (ns?.type === "namespace" && server(ns.name) ? [[server(ns.name)!, ns.tools ?? []]] : []))));
@@ -143,7 +158,28 @@ export async function parseCodex(file: string): Promise<SessionStats> {
       addStep(s, model, { input: Math.max(0, (u.input_tokens ?? 0) - cached - write), output: u.output_tokens ?? 0, cacheRead: cached, cacheWrite: write });
     }
   }
+  s.reads = reads.finish(s.steps);
   return s;
+}
+
+/** Codex reads files through the shell (`cat`, `sed -n`, `nl -ba`) and changes them with `apply_patch`. */
+function codexReads(reads: ReadTracker, p: any, step: number) {
+  if (p.type === "function_call_output" || p.type === "custom_tool_call_output") return reads.result(p.call_id, resultText(p.output), step);
+  if (p.type === "custom_tool_call" && p.name === "apply_patch") return void patchedFiles(String(p.input ?? "")).forEach((f) => reads.changed(f));
+  if (p.type !== "function_call") return;
+  let args: any = {};
+  try {
+    args = typeof p.arguments === "string" ? JSON.parse(p.arguments) : (p.arguments ?? {});
+  } catch {
+    return;
+  }
+  if (p.name === "apply_patch") return void patchedFiles(String(args.input ?? ""), args.workdir).forEach((f) => reads.changed(f));
+  // `shell` takes argv (["bash", "-lc", "script"]); `exec_command` takes a command line.
+  const argv = args.command ?? args.cmd;
+  const script = Array.isArray(argv) ? (argv[0] === "bash" || argv[0] === "sh" || argv[0] === "zsh" ? String(argv.at(-1)) : argv.join(" ")) : String(argv ?? "");
+  if (script.trimStart().startsWith("apply_patch")) return void patchedFiles(script, args.workdir).forEach((f) => reads.changed(f));
+  const read = shellRead(script, args.workdir);
+  if (read) reads.readCall(p.call_id, read.path, read.range);
 }
 
 /** Cursor agent transcripts carry no token usage: steps and tool calls only (best effort). */

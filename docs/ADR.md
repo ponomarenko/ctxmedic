@@ -553,3 +553,33 @@ place for judgment.
 - **Consent and redaction unchanged.** The CLI still shows the size of the
   exact text and asks before anything leaves the machine (ADR-008); secrets
   are redacted in the prompt and in the copy the answer is checked against.
+
+## ADR-037 Session-waste detectors: aggregates only, per file
+`FIN_REPEATED_READ` (#70) is the first v0.6 detector that looks inside tool
+calls rather than at token usage. Session logs hold whole file contents, so
+the parse has to see them, but nothing else may keep them.
+
+- **Track in the parser, keep aggregates.** `ReadTracker`
+  (`packages/finops/src/reads.ts`) follows reads per file and range while a log
+  is parsed. `SessionStats.reads` keeps, per file, only the path (secrets
+  redacted), read and repeat counts, and token counts; at most 20 files per
+  session. Tool inputs and outputs never reach the parse cache. A test reads
+  the cache file on disk to prove it. The cache version went to 4, so old
+  aggregates are re-parsed.
+- **What counts as a repeat.** Same file and range, no change since: `Edit`,
+  `MultiEdit`, `Write`, `NotebookEdit` (Claude Code) and `apply_patch` (Codex)
+  count as changes, failed reads count as nothing, and compaction starts over
+  (a read after it is #77's case). Changes made through the shell are not
+  seen (`shortcut:` in the docs page, a known over-count).
+- **Codex reads through the shell.** `shellRead` recognizes `cat`, `nl -ba`,
+  `head`/`tail`, `sed -n 'A,Bp'` and one `| sed`/`head`/`tail` stage; chains,
+  redirects and substitutions are not plain reads. Whitespace splitting, no
+  shell quoting (`shortcut:`).
+- **Cost = what the copy costs while it stays.** Each repeat is priced as a
+  cache write of its tokens plus cache reads for every later step of the
+  session, at the session's model price. One finding sums the period and
+  names the five worst files.
+- **The pattern for #71-#77.** The next detectors (repeated commands, large
+  outputs, images, URLs, skills, re-reads after compaction) follow the same
+  shape: a small tracker fed by both parsers, aggregates in `SessionStats`,
+  the contract in `finopsMeta`.

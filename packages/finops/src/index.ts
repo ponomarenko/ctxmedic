@@ -8,6 +8,7 @@ export * from "./pricing.js";
 export * from "./parsers.js";
 export * from "./detectors.js";
 export * from "./cache.js";
+export * from "./reads.js";
 
 export interface AnalyzeOptions {
   days?: number;
