@@ -12,7 +12,20 @@ export interface FileReads {
   repeats: number;
   /** Tokens the repeats put into context again. */
   wastedTokens: number;
-  /** Repeated tokens times the steps left in the session: what they cost while they stay in context. */
+  /** Repeated tokens times the steps they stay in context: until the next compaction or the end of the session. */
+  carriedTokens: number;
+}
+
+/**
+ * Files read again after compaction although they had been read before it (FIN_COMPACTION_REREAD, #77, ADR-039):
+ * the summary dropped their content, so the agent paid for them a second time. Aggregates only, like FileReads.
+ */
+export interface LostReads {
+  path: string;
+  /** First reads after a compaction of a file read before it, with no change to the file in between. */
+  rereads: number;
+  tokens: number;
+  /** Re-read tokens times the steps they stay in context: until the next compaction or the end of the session. */
   carriedTokens: number;
 }
 
@@ -24,11 +37,20 @@ interface Pending {
   range: string;
 }
 
+/** A copy put into context: its size, the step it arrived at, and how many compactions came before it. */
+type Hit = { tokens: number; step: number; epoch: number };
+
 export class ReadTracker {
-  private files = new Map<string, { reads: number; repeats: { tokens: number; step: number }[] }>();
+  private files = new Map<string, { reads: number; repeats: Hit[]; rereads: Hit[] }>();
   /** `path#range` keys read since the file last changed. */
   private fresh = new Set<string>();
   private pending = new Map<string, Pending>();
+  /** Files read since the last compaction. */
+  private window = new Set<string>();
+  /** Files read before a compaction, unchanged since, and not read again after it yet. */
+  private lost = new Set<string>();
+  /** Steps at which the context was compacted, in order. */
+  private compactions: number[] = [];
 
   /** A read tool call; its size is known when the result arrives. */
   readCall(id: string, file: string, range = "") {
@@ -42,35 +64,66 @@ export class ReadTracker {
     this.pending.delete(id);
     if (isError) return;
     const key = `${call.path}#${call.range}`;
-    const f = this.files.get(call.path) ?? { reads: 0, repeats: [] };
+    const f = this.files.get(call.path) ?? { reads: 0, repeats: [], rereads: [] };
     f.reads++;
-    if (this.fresh.has(key)) f.repeats.push({ tokens: countTokens(text), step });
+    if (this.fresh.has(key)) f.repeats.push({ tokens: countTokens(text), step, epoch: this.compactions.length });
+    else if (this.lost.delete(call.path)) f.rereads.push({ tokens: countTokens(text), step, epoch: this.compactions.length });
     this.fresh.add(key);
+    this.window.add(call.path);
     this.files.set(call.path, f);
   }
 
   /** The file changed (edit, write, patch): the next read of it is new information. */
   changed(file: string) {
     for (const key of [...this.fresh]) if (key.startsWith(`${file}#`)) this.fresh.delete(key);
+    this.lost.delete(file);
   }
 
-  /** Compaction dropped earlier reads from context; a read after it is a different problem (#77). */
-  compacted() {
+  /**
+   * Compaction replaced the context with a summary: earlier reads left it. A later read of the same file is not a
+   * repeat (FIN_REPEATED_READ) but the content the summary lost (FIN_COMPACTION_REREAD).
+   */
+  compacted(step: number) {
     this.fresh.clear();
+    for (const f of this.window) this.lost.add(f);
+    this.window.clear();
+    this.compactions.push(step);
   }
 
-  finish(totalSteps: number): FileReads[] {
-    return [...this.files]
-      .filter(([, f]) => f.repeats.length)
-      .map(([p, f]) => ({
-        path: redactSecrets(p),
-        reads: f.reads,
-        repeats: f.repeats.length,
-        wastedTokens: f.repeats.reduce((n, r) => n + r.tokens, 0),
-        carriedTokens: f.repeats.reduce((n, r) => n + r.tokens * Math.max(0, totalSteps - r.step), 0),
-      }))
-      .sort((a, b) => b.wastedTokens - a.wastedTokens || a.path.localeCompare(b.path))
-      .slice(0, MAX_FILES_PER_SESSION);
+  /** Token-steps a copy that entered context at `step` stays there: until the next compaction or the session end. */
+  private carried(hits: Hit[], totalSteps: number) {
+    return hits.reduce((n, h) => n + h.tokens * Math.max(0, (this.compactions[h.epoch] ?? totalSteps) - h.step), 0);
+  }
+
+  finish(totalSteps: number): { reads: FileReads[]; rereads: LostReads[] } {
+    const files = [...this.files];
+    const top = <T extends { path: string }>(rows: T[], tokens: (r: T) => number) =>
+      rows.sort((a, b) => tokens(b) - tokens(a) || a.path.localeCompare(b.path)).slice(0, MAX_FILES_PER_SESSION);
+    return {
+      reads: top(
+        files
+          .filter(([, f]) => f.repeats.length)
+          .map(([p, f]) => ({
+            path: redactSecrets(p),
+            reads: f.reads,
+            repeats: f.repeats.length,
+            wastedTokens: f.repeats.reduce((n, r) => n + r.tokens, 0),
+            carriedTokens: this.carried(f.repeats, totalSteps),
+          })),
+        (r) => r.wastedTokens,
+      ),
+      rereads: top(
+        files
+          .filter(([, f]) => f.rereads.length)
+          .map(([p, f]) => ({
+            path: redactSecrets(p),
+            rereads: f.rereads.length,
+            tokens: f.rereads.reduce((n, r) => n + r.tokens, 0),
+            carriedTokens: this.carried(f.rereads, totalSteps),
+          })),
+        (r) => r.tokens,
+      ),
+    };
   }
 }
 

@@ -4,7 +4,7 @@ import readline from "node:readline";
 import { countTokens } from "@ctxmedic/core";
 import { costOf } from "./pricing.js";
 import { CommandTracker, type CommandRuns } from "./commands.js";
-import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads } from "./reads.js";
+import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads, type LostReads } from "./reads.js";
 
 export interface Usage {
   steps: number;
@@ -32,6 +32,8 @@ export interface SessionStats {
   heavyExcessTokens: number;
   /** Files read again while unchanged (FIN_REPEATED_READ); aggregates only, no tool inputs or outputs. */
   reads: FileReads[];
+  /** Files read again after compaction (FIN_COMPACTION_REREAD); aggregates only. */
+  rereads: LostReads[];
   /** Shell commands run again with nothing changed in between (FIN_REPEATED_COMMAND); aggregates only. */
   commands: CommandRuns[];
 }
@@ -42,7 +44,7 @@ export const HEALTHY_CONTEXT = 40_000;
 const MCP = /^mcp__(.+?)(?:__|$)/;
 
 function blank(file: string, harness: SessionStats["harness"]): SessionStats {
-  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], commands: [] };
+  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], commands: [] };
 }
 
 function addStep(s: SessionStats, model: string, u: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number }) {
@@ -98,7 +100,7 @@ export async function parseClaude(file: string): Promise<SessionStats> {
   const cmds = new CommandTracker();
   for await (const l of lines(file)) {
     stamp(s, l.timestamp);
-    if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary) s.compactions++, reads.compacted();
+    if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary) s.compactions++, reads.compacted(steps.size);
     if (l.type === "user" && Array.isArray(l.message?.content))
       for (const c of l.message.content)
         if (c?.type === "tool_result") {
@@ -129,7 +131,7 @@ export async function parseClaude(file: string): Promise<SessionStats> {
       else if (c.name === "Bash" && typeof input.command === "string") cmds.call(c.id, input.command);
     }
   }
-  s.reads = reads.finish(steps.size);
+  ({ reads: s.reads, rereads: s.rereads } = reads.finish(steps.size));
   s.commands = cmds.finish(steps.size);
   for (const { model, usage: u } of steps.values())
     addStep(s, model, {
@@ -154,7 +156,7 @@ export async function parseCodex(file: string): Promise<SessionStats> {
     const p = l.payload ?? {};
     if (l.type === "response_item") codexTools(reads, cmds, p, s.steps);
     if (l.type === "turn_context" && typeof p.model === "string") model = p.model;
-    else if (l.type === "compacted") s.compactions++, reads.compacted();
+    else if (l.type === "compacted") s.compactions++, reads.compacted(s.steps);
     else if (l.type === "response_item" && p.type === "additional_tools" && Array.isArray(p.tools))
       // Each MCP server is one `mcp__<server>` namespace holding its tool definitions.
       schemas(s, Object.fromEntries(p.tools.flatMap((ns: any) => (ns?.type === "namespace" && server(ns.name) ? [[server(ns.name)!, ns.tools ?? []]] : []))));
@@ -170,7 +172,7 @@ export async function parseCodex(file: string): Promise<SessionStats> {
       addStep(s, model, { input: Math.max(0, (u.input_tokens ?? 0) - cached - write), output: u.output_tokens ?? 0, cacheRead: cached, cacheWrite: write });
     }
   }
-  s.reads = reads.finish(s.steps);
+  ({ reads: s.reads, rereads: s.rereads } = reads.finish(s.steps));
   s.commands = cmds.finish(s.steps);
   return s;
 }

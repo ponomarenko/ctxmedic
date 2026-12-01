@@ -610,3 +610,30 @@ the parse has to see them, but nothing else may keep them.
 - **Known over-count:** output that changes without a file change (polling
   CI, `git log` after an outside commit) looks like a repeat. The threshold
   and the option cover the common polling case.
+
+## ADR-039 Re-reads after compaction, and copies leave context at compaction
+`FIN_COMPACTION_REREAD` (#77) extends `ReadTracker` (ADR-037) rather than adding
+a tracker: compactions and reads are already there. Its aggregates go to
+`SessionStats.rereads` (path, re-reads, tokens, carried tokens); the parse cache
+moves to version 6.
+
+- **What a re-read is.** The first read of a file after a compaction, any
+  range, when the file was read before it (also several compactions back) and
+  did not change since. A read after an edit or patch is new information, as in
+  FIN_REPEATED_READ. Later reads of the same unchanged range are repeats and
+  stay with FIN_REPEATED_READ, so one read is never counted by both.
+- **The issue's scope, narrowed.** The issue asks to count reads after
+  compaction of files read before. Counting every such read would double-count
+  the repeats; counting the first one per file and compaction measures exactly
+  what the summary lost.
+- **A copy leaves context at the next compaction.** Carried tokens (the cache
+  reads a copy costs while it stays) now run until the next compaction or the
+  session end, for both re-reads and FIN_REPEATED_READ's repeats. Before, a
+  repeat was carried to the session end even across a compaction, which
+  over-counted long sessions. Each copy records how many compactions came
+  before it, so a compaction logged at the same step count as a read is
+  ordered correctly.
+- **The savings are an upper bound.** Some re-reads are needed even with a good
+  summary; the docs page says so. Prescriptions are runtime habits: shorter
+  sessions, hand-off notes, and telling `/compact` what to keep.
+- **Known limit:** shell changes are not seen (same `shortcut:` as ADR-037).

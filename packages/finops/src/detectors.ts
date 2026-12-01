@@ -228,4 +228,46 @@ export const repeatedCommand = detector("FIN_REPEATED_COMMAND", ({ sessions, day
     });
 });
 
-export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand] as Detector[];
+export const compactionReread = detector("FIN_COMPACTION_REREAD", ({ sessions, days, root }, { minRereads }) => {
+  const byFile = new Map<string, { rereads: number; tokens: number }>();
+  let usd = 0;
+  let rereads = 0;
+  let tokens = 0;
+  let carried = 0;
+  let affected = 0;
+  let compactions = 0;
+  for (const s of sessions) {
+    const lost = s.rereads ?? []; // sessions parsed before #77 have none
+    if (!lost.length) continue;
+    affected++;
+    compactions += s.compactions;
+    const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    for (const r of lost) {
+      rereads += r.rereads;
+      tokens += r.tokens;
+      carried += r.carriedTokens;
+      // Priced like a repeated read (ADR-037): one cache write, then a cache read on every step until it leaves.
+      usd += (r.tokens * p.cacheWrite + r.carriedTokens * p.cacheRead) / 1e6;
+      const f = byFile.get(r.path) ?? { rereads: 0, tokens: 0 };
+      f.rereads += r.rereads;
+      f.tokens += r.tokens;
+      byFile.set(r.path, f);
+    }
+  }
+  if (rereads < minRereads) return [];
+  usd = monthly(usd, days);
+  const top = [...byFile].sort((a, b) => b[1].tokens - a[1].tokens || b[1].rereads - a[1].rereads);
+  const [worstPath, worst] = top[0]!;
+  return [
+    {
+      ruleId: "FIN_COMPACTION_REREAD",
+      severity: sev(usd),
+      message: `${rereads} file(s) read again after compaction in ${affected} session(s) put ${tokens.toLocaleString("en")} tokens back into context`,
+      files: top.slice(0, 5).map(([p]) => shown(root, p)),
+      data: { rereads, files: byFile.size, sessions: affected, compactions, tokens, carriedTokens: carried, worstFile: shown(root, worstPath), worstRereads: worst.rereads, days },
+      monthlySavingsUsd: round(usd),
+    },
+  ];
+});
+
+export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, compactionReread] as Detector[];

@@ -214,6 +214,13 @@ const en: Messages = {
       action: (f) =>
         `Run it once and keep the result: pipe long output through \`| tail -n 50\`, save it to a file the agent can read in parts, or tell the agent in its instructions to re-run \`${d(f, "command")}\` only after a change.`,
     },
+    FIN_COMPACTION_REREAD: {
+      name: "Retrograde Amnesia",
+      prognosis: (f) =>
+        `After ${n(d(f, "compactions"))} compaction(s) the agent read ${n(d(f, "rereads"))} file(s) again that it had read before: ${n(d(f, "tokens"))} tokens the summary did not keep, paid for a second time and carried until the next compaction.`,
+      action: (f) =>
+        `Keep sessions short enough not to compact, or start a new one from a hand-off note. If you compact, ask the summary to keep the files read and edited and what they contain (for example \`/compact keep the list of files and their key facts\`). Most re-read: ${d(f, "worstFile")} (${n(d(f, "worstRereads"))} times).`,
+    },
     FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",
       prognosis: (f) => `${d(f, "harness")} indexes build output and lockfiles. Search results fill with junk and retrieval burns tokens.`,

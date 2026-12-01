@@ -30,9 +30,9 @@ What is not a repeat:
 
 - a read that failed;
 - a different range of the same file;
-- a read after compaction (the earlier copy left the context; that case belongs to its own detector).
+- a read after compaction (the earlier copy left the context; that case is [`FIN_COMPACTION_REREAD`](FIN_COMPACTION_REREAD.md)).
 
-For each repeat, the detector counts the tokens of its result (wasted) and those tokens times the steps left in the session (carried). It estimates the cost as a cache write of the wasted tokens plus cache reads of the carried ones, at the session's model price, scaled to a month.
+For each repeat, the detector counts the tokens of its result (wasted) and those tokens times the steps it stays in context, until the next compaction or the end of the session (carried). It estimates the cost as a cache write of the wasted tokens plus cache reads of the carried ones, at the session's model price, scaled to a month.
 
 One finding sums all sessions in the period. It lists the five most repeated files, project-relative where possible.
 
