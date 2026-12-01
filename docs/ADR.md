@@ -637,3 +637,30 @@ moves to version 6.
   summary; the docs page says so. Prescriptions are runtime habits: shorter
   sessions, hand-off notes, and telling `/compact` what to keep.
 - **Known limit:** shell changes are not seen (same `shortcut:` as ADR-037).
+
+## ADR-040 Large command output: sizes per family, threshold at check time
+`FIN_LARGE_OUTPUT` (#72) adds `OutputTracker` (`packages/finops/src/outputs.ts`),
+fed by both parsers next to `CommandTracker`, with aggregates in
+`SessionStats.outputs`; the parse cache moves to version 7.
+
+- **Shell commands only.** Claude Code's `Bash` and Codex's `shell` and
+  `exec_command`. File reads through the shell go to `ReadTracker`, as in
+  ADR-038; large file reads are #76's subject.
+- **Families from words.** `outputFamily` splits the normalized command into
+  words and checks install (a package manager followed by an install verb),
+  test, lint and build in that order, else `other`. No regex runs over the
+  whole command, so hostile input stays linear. Word matching misreads
+  commands that only mention a family word (`grep build`); `shortcut:` in the
+  docs page.
+- **Sizes, not totals, in the cache.** The threshold is an option, so the
+  parser cannot sum only what is large: it keeps, per family, the token count
+  and the steps in context of the 20 largest outputs from 1,000 tokens up,
+  plus the command of the largest. The detector applies `minTokens` and
+  `keepTokens` when it runs, and changing them needs no re-parse.
+- **The saving is the part above `keepTokens`** (default 1,000, about the 50
+  lines a `tail` keeps), priced as a cache write plus cache reads while it
+  stays in context. One finding per family, with a per-family prescription in
+  the message catalog.
+- **`ContextWindow`** (`window.ts`) holds the compaction steps and the
+  "stays until the next compaction" rule of ADR-039, shared by `ReadTracker`
+  and `OutputTracker` so carried costs agree; #76 builds on it.

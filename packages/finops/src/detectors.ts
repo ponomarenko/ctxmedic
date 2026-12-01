@@ -270,4 +270,42 @@ export const compactionReread = detector("FIN_COMPACTION_REREAD", ({ sessions, d
   ];
 });
 
-export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, compactionReread] as Detector[];
+export const largeOutput = detector("FIN_LARGE_OUTPUT", ({ sessions, days }, { minTokens, keepTokens }) => {
+  const byFamily = new Map<string, { results: number; tokens: number; excess: number; carried: number; max: number; command: string; sessions: number; usd: number }>();
+  for (const s of sessions) {
+    const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    for (const o of s.outputs ?? []) {
+      // sessions parsed before #72 have none
+      const large = o.outputs.filter((x) => x.tokens >= minTokens);
+      if (!large.length) continue;
+      const e = byFamily.get(o.family) ?? { results: 0, tokens: 0, excess: 0, carried: 0, max: 0, command: "", sessions: 0, usd: 0 };
+      for (const x of large) {
+        // What trimming saves: the tokens above `keepTokens`, written to the cache once and read back while they stay.
+        const excess = x.tokens - keepTokens;
+        e.results++;
+        e.tokens += x.tokens;
+        e.excess += excess;
+        e.carried += excess * x.steps;
+        e.usd += (excess * p.cacheWrite + excess * x.steps * p.cacheRead) / 1e6;
+      }
+      if (large[0]!.tokens > e.max) (e.max = large[0]!.tokens), (e.command = o.command);
+      e.sessions++;
+      byFamily.set(o.family, e);
+    }
+  }
+  return [...byFamily]
+    .sort((a, b) => b[1].usd - a[1].usd || a[0].localeCompare(b[0]))
+    .map(([family, e]) => {
+      const usd = monthly(e.usd, days);
+      return {
+        ruleId: "FIN_LARGE_OUTPUT" as const,
+        severity: sev(usd),
+        message: `${e.results} ${family} output(s) of ${minTokens.toLocaleString("en")}+ tokens in ${e.sessions} session(s) put ${e.tokens.toLocaleString("en")} tokens into context (largest ${e.max.toLocaleString("en")} from \`${e.command}\`)`,
+        files: [],
+        data: { family, results: e.results, sessions: e.sessions, tokens: e.tokens, excessTokens: e.excess, carriedTokens: e.carried, maxTokens: e.max, command: e.command, days },
+        monthlySavingsUsd: round(usd),
+      };
+    });
+});
+
+export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, compactionReread, largeOutput] as Detector[];

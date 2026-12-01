@@ -1,5 +1,6 @@
 import path from "node:path";
 import { countTokens, redactSecrets } from "@ctxmedic/core";
+import { ContextWindow, type Copy } from "./window.js";
 
 /**
  * Repeated reads of unchanged files in one session (FIN_REPEATED_READ, #70, ADR-037). Only aggregates per file
@@ -37,11 +38,8 @@ interface Pending {
   range: string;
 }
 
-/** A copy put into context: its size, the step it arrived at, and how many compactions came before it. */
-type Hit = { tokens: number; step: number; epoch: number };
-
 export class ReadTracker {
-  private files = new Map<string, { reads: number; repeats: Hit[]; rereads: Hit[] }>();
+  private files = new Map<string, { reads: number; repeats: Copy[]; rereads: Copy[] }>();
   /** `path#range` keys read since the file last changed. */
   private fresh = new Set<string>();
   private pending = new Map<string, Pending>();
@@ -49,8 +47,7 @@ export class ReadTracker {
   private window = new Set<string>();
   /** Files read before a compaction, unchanged since, and not read again after it yet. */
   private lost = new Set<string>();
-  /** Steps at which the context was compacted, in order. */
-  private compactions: number[] = [];
+  private context = new ContextWindow();
 
   /** A read tool call; its size is known when the result arrives. */
   readCall(id: string, file: string, range = "") {
@@ -66,8 +63,8 @@ export class ReadTracker {
     const key = `${call.path}#${call.range}`;
     const f = this.files.get(call.path) ?? { reads: 0, repeats: [], rereads: [] };
     f.reads++;
-    if (this.fresh.has(key)) f.repeats.push({ tokens: countTokens(text), step, epoch: this.compactions.length });
-    else if (this.lost.delete(call.path)) f.rereads.push({ tokens: countTokens(text), step, epoch: this.compactions.length });
+    if (this.fresh.has(key)) f.repeats.push(this.context.copy(countTokens(text), step));
+    else if (this.lost.delete(call.path)) f.rereads.push(this.context.copy(countTokens(text), step));
     this.fresh.add(key);
     this.window.add(call.path);
     this.files.set(call.path, f);
@@ -87,12 +84,7 @@ export class ReadTracker {
     this.fresh.clear();
     for (const f of this.window) this.lost.add(f);
     this.window.clear();
-    this.compactions.push(step);
-  }
-
-  /** Token-steps a copy that entered context at `step` stays there: until the next compaction or the session end. */
-  private carried(hits: Hit[], totalSteps: number) {
-    return hits.reduce((n, h) => n + h.tokens * Math.max(0, (this.compactions[h.epoch] ?? totalSteps) - h.step), 0);
+    this.context.compacted(step);
   }
 
   finish(totalSteps: number): { reads: FileReads[]; rereads: LostReads[] } {
@@ -108,7 +100,7 @@ export class ReadTracker {
             reads: f.reads,
             repeats: f.repeats.length,
             wastedTokens: f.repeats.reduce((n, r) => n + r.tokens, 0),
-            carriedTokens: this.carried(f.repeats, totalSteps),
+            carriedTokens: this.context.carried(f.repeats, totalSteps),
           })),
         (r) => r.wastedTokens,
       ),
@@ -119,7 +111,7 @@ export class ReadTracker {
             path: redactSecrets(p),
             rereads: f.rereads.length,
             tokens: f.rereads.reduce((n, r) => n + r.tokens, 0),
-            carriedTokens: this.carried(f.rereads, totalSteps),
+            carriedTokens: this.context.carried(f.rereads, totalSteps),
           })),
         (r) => r.tokens,
       ),

@@ -79,6 +79,15 @@ const n = (x: unknown) => Number(x ?? 0).toLocaleString("en");
 const usd = (x: unknown) => `$${Number(x ?? 0).toFixed(2)}`;
 const pct = (x: unknown) => `${Math.round(Number(x ?? 0) * 100)}%`;
 
+/** FIN_LARGE_OUTPUT: one prescription per command family. */
+const LARGE_OUTPUT_ACTION: Record<string, string> = {
+  test: "Let the test runner print failures only: a quiet reporter (`vitest --reporter=dot`, `jest --silent`, `pytest -q`, `go test` without `-v`), or pipe through `| tail -n 50`. Tell the agent to do so in its instructions.",
+  install: "Install quietly: `npm install --silent`, `pnpm install --reporter=silent`, `yarn --silent`, `pip install -q`, `cargo build -q`. Progress and the dependency tree are never needed in context.",
+  build: "Show the build's errors, not its progress: a quiet flag (`--silent`, `-q`, `--logLevel error`), or write the log to a file and show its tail (`> build.log 2>&1; tail -n 50 build.log`).",
+  lint: "Report errors only, one per line: `eslint --quiet --format compact`, `ruff check --quiet`, `tsc --noEmit --pretty false`. Fix a long list in batches by file instead of printing all of it.",
+  other: "Write long output to a file and let the agent read the part it needs (`cmd > out.log 2>&1; tail -n 50 out.log`, or `grep` it), instead of printing all of it into context.",
+};
+
 const en: Messages = {
   cards: {
     ERR_BROKEN_LINK: {
@@ -220,6 +229,12 @@ const en: Messages = {
         `After ${n(d(f, "compactions"))} compaction(s) the agent read ${n(d(f, "rereads"))} file(s) again that it had read before: ${n(d(f, "tokens"))} tokens the summary did not keep, paid for a second time and carried until the next compaction.`,
       action: (f) =>
         `Keep sessions short enough not to compact, or start a new one from a hand-off note. If you compact, ask the summary to keep the files read and edited and what they contain (for example \`/compact keep the list of files and their key facts\`). Most re-read: ${d(f, "worstFile")} (${n(d(f, "worstRereads"))} times).`,
+    },
+    FIN_LARGE_OUTPUT: {
+      name: "Logorrhea",
+      prognosis: (f) =>
+        `${n(d(f, "results"))} ${d(f, "family")} output(s) put ${n(d(f, "tokens"))} tokens into context, ${n(d(f, "excessTokens"))} of them beyond what a trimmed output keeps. They stay there until compaction (${n(d(f, "carriedTokens"))} token-steps in ${d(f, "days")} days). Largest: ${n(d(f, "maxTokens"))} tokens from \`${d(f, "command")}\`.`,
+      action: (f) => LARGE_OUTPUT_ACTION[String(d(f, "family"))] ?? LARGE_OUTPUT_ACTION.other!,
     },
     FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",
