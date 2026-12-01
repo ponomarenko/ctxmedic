@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/ponomarenko/ctxmedic/compare/v0.24.0...v0.25.0) (2026-12-01)
+
+
+### Features
+
+* **finops:** FIN_LARGE_OUTPUT flags long test, install, build and lint output ([#151](https://github.com/ponomarenko/ctxmedic/issues/151)) ([c0feab5](https://github.com/ponomarenko/ctxmedic/commit/c0feab58b9628f81bf865917447c3320cab4188d))
+
 ## [0.24.0](https://github.com/ponomarenko/ctxmedic/compare/v0.23.0...v0.24.0) (2026-12-01)
 
 
