@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/ponomarenko/ctxmedic/compare/v0.23.0...v0.24.0) (2026-12-01)
+
+
+### Features
+
+* **finops:** FIN_COMPACTION_REREAD flags files read again after compaction ([#149](https://github.com/ponomarenko/ctxmedic/issues/149)) ([4075ff5](https://github.com/ponomarenko/ctxmedic/commit/4075ff58b730bced98d345e7e83e4bbb1c030e8d))
+
 ## [0.23.0](https://github.com/ponomarenko/ctxmedic/compare/v0.22.0...v0.23.0) (2026-11-30)
 
 
