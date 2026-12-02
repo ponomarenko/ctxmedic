@@ -126,7 +126,7 @@ describe("cli", () => {
     expect(typo.stderr).toContain("Did you mean: WARN_CONTEXT_BLOAT?");
     expect(cli("explain", "repeated").stderr).toContain("FIN_REPEATED_COMMAND, FIN_REPEATED_FETCH, FIN_REPEATED_READ");
     expect(cli("explain", "xyz").stderr).toContain("List all rules: ctxmedic rules");
-  });
+  }, 60_000); // one CLI process per rule: ~7 s on CI runners
 
   it("rules lists every rule with the level and options from the config", () => {
     const config = { rules: { INFO_UNSUPPORTED_SYNTAX: "off", WARN_CONTEXT_BLOAT: ["on", { tokens: 6000 }] } };
