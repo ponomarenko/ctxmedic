@@ -6,6 +6,7 @@ import { costOf } from "./pricing.js";
 import { CommandTracker, type CommandRuns } from "./commands.js";
 import { OutputTracker, type LargeOutputs } from "./outputs.js";
 import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads, type LostReads } from "./reads.js";
+import { SkillTracker, type SkillUse } from "./skills.js";
 
 export interface Usage {
   steps: number;
@@ -39,15 +40,26 @@ export interface SessionStats {
   commands: CommandRuns[];
   /** Large shell outputs per command family (FIN_LARGE_OUTPUT); sizes only. */
   outputs: LargeOutputs[];
+  /** Skill loads and cost windows (FIN_*_SKILL, ADR-043); aggregates only. */
+  skills: SkillUse[];
+  /** Working directory the session ran in, from the log. */
+  cwd?: string;
 }
 
 export const SNOWBALL_CONTEXT = 100_000;
 export const HEALTHY_CONTEXT = 40_000;
 
 const MCP = /^mcp__(.+?)(?:__|$)/;
+const SKILL_FILE = /(^|[/\\])SKILL\.md$/;
+const SKILL_BODY = /^Base directory for this skill:/;
+const SLASH = /<command-name>\/([^<\s]+)<\/command-name>/;
+
+/** Text of a user line's content (string or text blocks). */
+const userText = (content: unknown): string =>
+  typeof content === "string" ? content : Array.isArray(content) ? content.map((c: any) => (c?.type === "text" ? String(c.text ?? "") : "")).join("") : "";
 
 function blank(file: string, harness: SessionStats["harness"]): SessionStats {
-  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], commands: [], outputs: [] };
+  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], commands: [], outputs: [], skills: [] };
 }
 
 function addStep(s: SessionStats, model: string, u: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number }) {
@@ -99,16 +111,45 @@ const stamp = (s: SessionStats, ts: unknown) => {
 export async function parseClaude(file: string): Promise<SessionStats> {
   const s = blank(file, "claude-code");
   const steps = new Map<string, { model: string; usage: any }>();
+  const stepIndex = new Map<string, number>();
+  /** Read calls of SKILL.md files: their result is the skill body. */
+  const skillReads = new Set<string>();
   const reads = new ReadTracker();
   const cmds = new CommandTracker();
   const outs = new OutputTracker();
+  const skills = new SkillTracker();
+  let slash: { name: string; step: number } | undefined;
+  let slashes = 0;
   for await (const l of lines(file)) {
     stamp(s, l.timestamp);
-    if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary) s.compactions++, reads.compacted(steps.size), outs.compacted(steps.size);
+    if (typeof l.cwd === "string") s.cwd ??= l.cwd;
+    if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary)
+      s.compactions++, reads.compacted(steps.size), outs.compacted(steps.size), skills.compacted(steps.size);
+    if (l.type === "user" && !l.isCompactSummary) {
+      const content = l.message?.content;
+      const text = userText(content);
+      if (l.isMeta) {
+        // A skill body: tied to its Skill call, or to the slash command just before it.
+        if (SKILL_BODY.test(text)) {
+          if (typeof l.sourceToolUseID === "string") skills.body(l.sourceToolUseID, text, steps.size);
+          else if (slash) {
+            const id = `slash-${slashes++}`;
+            skills.call(id, slash.name, slash.step), skills.body(id, text, steps.size);
+          }
+        }
+        slash = undefined;
+      } else if (!(Array.isArray(content) && content.some((c: any) => c?.type === "tool_result"))) {
+        // A real prompt (typed text or a slash command) ends the open skill windows.
+        skills.prompt(steps.size);
+        const m = SLASH.exec(text);
+        slash = m ? { name: m[1]!, step: steps.size } : undefined;
+      }
+    }
     if (l.type === "user" && Array.isArray(l.message?.content))
       for (const c of l.message.content)
         if (c?.type === "tool_result") {
           const text = resultText(c.content);
+          if (c.is_error !== true && skillReads.delete(c.tool_use_id)) skills.body(c.tool_use_id, text, steps.size);
           reads.result(c.tool_use_id, text, steps.size, c.is_error === true);
           cmds.result(c.tool_use_id, text, steps.size);
           outs.result(c.tool_use_id, text, steps.size);
@@ -126,12 +167,18 @@ export async function parseClaude(file: string): Promise<SessionStats> {
     const msg = l.message;
     if (msg.model === "<synthetic>") continue;
     // One API response is logged as several lines (one per content block) sharing message.id.
-    steps.set(msg.id ?? l.uuid, { model: msg.model ?? "unknown", usage: msg.usage });
+    const key = msg.id ?? l.uuid;
+    if (!steps.has(key)) stepIndex.set(key, steps.size);
+    steps.set(key, { model: msg.model ?? "unknown", usage: msg.usage });
     for (const c of Array.isArray(msg.content) ? msg.content : []) {
       if (c?.type !== "tool_use") continue;
       mcp(s, c.name);
       const input = c.input ?? {};
-      if (c.name === "Read" && typeof input.file_path === "string") reads.readCall(c.id, input.file_path, `${input.offset ?? ""}:${input.limit ?? ""}`);
+      const at = stepIndex.get(key)!;
+      if (c.name === "Skill" && typeof input.skill === "string") skills.call(c.id, input.skill, at);
+      // A SKILL.md read is a skill load (FIN_REPEATED_SKILL), not a file read (FIN_REPEATED_READ).
+      else if (c.name === "Read" && typeof input.file_path === "string" && SKILL_FILE.test(input.file_path)) skills.call(c.id, input.file_path, at), skillReads.add(c.id);
+      else if (c.name === "Read" && typeof input.file_path === "string") reads.readCall(c.id, input.file_path, `${input.offset ?? ""}:${input.limit ?? ""}`);
       else if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(c.name)) reads.changed(input.file_path ?? input.notebook_path), cmds.changed();
       else if (c.name === "Bash" && typeof input.command === "string") cmds.call(c.id, input.command), outs.call(c.id, input.command);
     }
@@ -139,14 +186,19 @@ export async function parseClaude(file: string): Promise<SessionStats> {
   ({ reads: s.reads, rereads: s.rereads } = reads.finish(steps.size));
   s.commands = cmds.finish(steps.size);
   s.outputs = outs.finish(steps.size);
-  for (const { model, usage: u } of steps.values())
-    addStep(s, model, {
+  const costs: number[] = [];
+  for (const { model, usage: u } of steps.values()) {
+    const usage = {
       input: u.input_tokens ?? 0,
       output: u.output_tokens ?? 0,
       cacheRead: u.cache_read_input_tokens ?? 0,
       cacheWrite: u.cache_creation_input_tokens ?? 0,
       cacheWrite1h: u.cache_creation?.ephemeral_1h_input_tokens ?? 0,
-    });
+    };
+    addStep(s, model, usage);
+    costs.push(costOf(model, usage));
+  }
+  s.skills = skills.finish(costs);
   return s;
 }
 
