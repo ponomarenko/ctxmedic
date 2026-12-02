@@ -253,6 +253,13 @@ const en: Messages = {
       action: (f) =>
         `Read the part you need: search first (\`grep -n\`, a symbol search), then read a line range (offset and limit, \`sed -n '120,180p'\`). Costliest: ${d(f, "worstFile")} (${n(d(f, "worstTokens"))} tokens per read).`,
     },
+    FIN_LARGE_IMAGE: {
+      name: "Hyperopia",
+      prognosis: (f) =>
+        `${n(d(f, "images"))} image(s) put ${n(d(f, "tokens"))} tokens into context, ${n(d(f, "excessTokens"))} of them beyond a ${n(d(f, "keepTokens"))}-token image. Each stays there until compaction (${n(d(f, "carriedTokens"))} token-steps in ${d(f, "days")} days). Largest: ${d(f, "largestSize")} px.`,
+      action: () =>
+        "Send what the task needs to see: crop to the element or region, or downscale before sending (a 800 × 600 screenshot costs about 640 tokens, a full-screen one about 1,500). Use a smaller browser window for screenshots, or read the page as text when the layout does not matter.",
+    },
     FIN_REPEATED_SKILL: {
       name: "Relapse",
       prognosis: (f) =>

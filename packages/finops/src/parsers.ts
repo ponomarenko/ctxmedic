@@ -5,6 +5,7 @@ import { countTokens } from "@ctxmedic/core";
 import { costOf } from "./pricing.js";
 import { CommandTracker, type CommandRuns } from "./commands.js";
 import { FetchTracker, type UrlFetches } from "./fetches.js";
+import { claudeImageTokens, dataUrlBase64, ImageTracker, openaiImageTokens, type LargeImage } from "./images.js";
 import { OutputTracker, type LargeOutputs } from "./outputs.js";
 import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads, type LargeRead, type LostReads } from "./reads.js";
 import { SkillTracker, type SkillUse } from "./skills.js";
@@ -39,6 +40,8 @@ export interface SessionStats {
   rereads: LostReads[];
   /** Large first reads of files, with the steps they stay in context (FIN_LARGE_READ); sizes only. */
   largeReads: LargeRead[];
+  /** Large images sent to the model, with the steps they stay in context (FIN_LARGE_IMAGE); sizes only. */
+  images: LargeImage[];
   /** Cache-write tokens at the 1-hour rate (Claude Code); the rest were written at the 5-minute rate. */
   cacheWrite1h?: number;
   /** Shell commands run again with nothing changed in between (FIN_REPEATED_COMMAND); aggregates only. */
@@ -66,7 +69,7 @@ const userText = (content: unknown): string =>
   typeof content === "string" ? content : Array.isArray(content) ? content.map((c: any) => (c?.type === "text" ? String(c.text ?? "") : "")).join("") : "";
 
 function blank(file: string, harness: SessionStats["harness"]): SessionStats {
-  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], largeReads: [], commands: [], outputs: [], fetches: [], skills: [] };
+  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], largeReads: [], images: [], commands: [], outputs: [], fetches: [], skills: [] };
 }
 
 function addStep(s: SessionStats, model: string, u: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number }) {
@@ -125,6 +128,7 @@ export async function parseClaude(file: string): Promise<SessionStats> {
   const cmds = new CommandTracker();
   const outs = new OutputTracker();
   const fetches = new FetchTracker();
+  const images = new ImageTracker();
   const skills = new SkillTracker();
   let slash: { name: string; step: number } | undefined;
   let slashes = 0;
@@ -132,7 +136,7 @@ export async function parseClaude(file: string): Promise<SessionStats> {
     stamp(s, l.timestamp);
     if (typeof l.cwd === "string") s.cwd ??= l.cwd;
     if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary)
-      s.compactions++, reads.compacted(steps.size), outs.compacted(steps.size), fetches.compacted(steps.size), skills.compacted(steps.size);
+      s.compactions++, reads.compacted(steps.size), outs.compacted(steps.size), fetches.compacted(steps.size), images.compacted(steps.size), skills.compacted(steps.size);
     if (l.type === "user" && !l.isCompactSummary) {
       const content = l.message?.content;
       const text = userText(content);
@@ -153,6 +157,11 @@ export async function parseClaude(file: string): Promise<SessionStats> {
         slash = m ? { name: m[1]!, step: steps.size } : undefined;
       }
     }
+    if (l.type === "user" && Array.isArray(l.message?.content))
+      for (const c of l.message.content)
+        // Pasted images sit in the prompt, screenshots in tool results.
+        for (const b of c?.type === "image" ? [c] : c?.type === "tool_result" && Array.isArray(c.content) ? c.content : [])
+          if (b?.type === "image" && b.source?.type === "base64" && typeof b.source.data === "string") images.add(b.source.data, steps.size, claudeImageTokens);
     if (l.type === "user" && Array.isArray(l.message?.content))
       for (const c of l.message.content)
         if (c?.type === "tool_result") {
@@ -201,6 +210,7 @@ export async function parseClaude(file: string): Promise<SessionStats> {
   s.commands = cmds.finish(steps.size);
   s.outputs = outs.finish(steps.size);
   s.fetches = fetches.finish(steps.size);
+  s.images = images.finish(steps.size);
   const costs: number[] = [];
   for (const { model, usage: u } of steps.values()) {
     const usage = {
@@ -227,6 +237,7 @@ export async function parseCodex(file: string): Promise<SessionStats> {
   const cmds = new CommandTracker();
   const outs = new OutputTracker();
   const fetches = new FetchTracker();
+  const images = new ImageTracker();
   const skills = new SkillTracker();
   const costs: number[] = [];
   for await (const l of lines(file)) {
@@ -236,13 +247,19 @@ export async function parseCodex(file: string): Promise<SessionStats> {
     // Each user turn starts with a turn_context line: it ends the open skill windows.
     if (l.type === "turn_context") skills.prompt(s.steps);
     if (l.type === "response_item") codexTools(reads, cmds, outs, skills, p, s.steps);
+    // Images in tool output (screenshots) and in user messages, as data URLs.
+    if (l.type === "response_item" && (p.type === "function_call_output" || (p.type === "message" && p.role === "user")))
+      for (const c of Array.isArray(p.output) ? p.output : Array.isArray(p.content) ? p.content : []) {
+        const data = c?.type === "input_image" ? dataUrlBase64(c.image_url?.url ?? c.image_url) : undefined;
+        if (data) images.add(data, s.steps, (w, h) => openaiImageTokens(w, h, c.detail));
+      }
     // Codex logs which page web search opened, not what it returned: fetches are counted, their tokens are not.
     if (l.type === "response_item" && p.type === "web_search_call" && p.action?.type === "open_page" && typeof p.action.url === "string") {
       const id = `web-${s.steps}-${p.id ?? ""}`;
       fetches.call(id, p.action.url), fetches.result(id, "", s.steps, p.status === "failed");
     }
     if (l.type === "turn_context" && typeof p.model === "string") model = p.model;
-    else if (l.type === "compacted") s.compactions++, reads.compacted(s.steps), outs.compacted(s.steps), fetches.compacted(s.steps), skills.compacted(s.steps);
+    else if (l.type === "compacted") s.compactions++, reads.compacted(s.steps), outs.compacted(s.steps), fetches.compacted(s.steps), images.compacted(s.steps), skills.compacted(s.steps);
     else if (l.type === "response_item" && p.type === "additional_tools" && Array.isArray(p.tools))
       // Each MCP server is one `mcp__<server>` namespace holding its tool definitions.
       schemas(s, Object.fromEntries(p.tools.flatMap((ns: any) => (ns?.type === "namespace" && server(ns.name) ? [[server(ns.name)!, ns.tools ?? []]] : []))));
@@ -265,6 +282,7 @@ export async function parseCodex(file: string): Promise<SessionStats> {
   s.commands = cmds.finish(s.steps);
   s.outputs = outs.finish(s.steps);
   s.fetches = fetches.finish(s.steps);
+  s.images = images.finish(s.steps);
   return s;
 }
 

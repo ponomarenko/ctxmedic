@@ -810,3 +810,30 @@ write rate is weighted by the session's 1-hour share (`share1hOf` in
   their numbers do not change.
 - `FIN_UNUSED_SKILL` (cache reads only) and `FIN_COSTLY_SKILL` (`costOf`, which
   already splits the tiers) are unchanged.
+
+## ADR-047 Large images: size from the header, tokens by provider formula
+`FIN_LARGE_IMAGE` (#73) adds `ImageTracker` (`packages/finops/src/images.ts`),
+fed by both parsers, with sizes in `SessionStats.images`. The parse cache moves
+to version 11.
+
+- **Dimensions from the image header, not from the log.** Claude Code and
+  Codex log images as base64 (`source.data`, `data:image/...;base64,` URLs)
+  with no size field. `imageDimensions` reads PNG, GIF, WebP and JPEG headers.
+  It decodes at most the first 200,000 base64 characters, enough to reach a
+  JPEG's frame marker after EXIF. Nothing else of the image is decoded or kept.
+- **Tokens by provider.** Anthropic images are scaled to 1568 px on the long
+  edge and about 1.15 megapixels, then cost w × h / 750. OpenAI images use the
+  tile formula: 85 + 170 per 512-px tile after the fit to 2048 and 768, and 85
+  for `low` detail. Both carry a `shortcut:` for model families that change
+  the rules.
+- **Where images come from.** In Claude Code: image blocks in prompts and in
+  tool results. The `toolUseResult` copy and `api-request-blob` lines repeat
+  the same image and are skipped. In Codex: `input_image` in
+  `function_call_output` and in user messages.
+- **Sizes, threshold at check time** (as ADR-040, ADR-045). The parser keeps
+  the 20 costliest images of 400 tokens or more per session. The detector
+  applies `minTokens` (default 1,000) and `keepTokens` (default 400) and
+  prices the part above `keepTokens` with `carriedCost` and `share1hOf` (ADR-046).
+- **Defaults from real logs.** Claude Code already caps screenshots at 1568 px.
+  A full-screen one costs about 1,500 tokens, while typical crops cost 200 to
+  650. The threshold of 1,000 separates the two.

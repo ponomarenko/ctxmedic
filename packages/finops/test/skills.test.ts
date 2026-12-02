@@ -178,7 +178,7 @@ describe("parseCodex: skills", () => {
 // ---- Detectors (Tasks 4-6) ----
 const stats = (skills: Partial<SkillUse>[], extra: Partial<SessionStats> = {}): SessionStats => ({
   file: "s", harness: "claude-code", steps: 10, models: { [MODEL]: { steps: 10, input: 0, output: 0, cacheRead: 300_000, cacheWrite: 0, costUsd: 1 } },
-  mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], largeReads: [], commands: [], outputs: [], fetches: [],
+  mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], largeReads: [], images: [], commands: [], outputs: [], fetches: [],
   skills: skills.map((k) => ({ name: "deploy", loads: 1, repeats: 0, bodyTokens: 2_000, wastedTokens: 0, carriedTokens: 0, windowsUsd: [], ...k })),
   cwd: "/r",
   ...extra,

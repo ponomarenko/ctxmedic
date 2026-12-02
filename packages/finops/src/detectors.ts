@@ -398,6 +398,46 @@ export const largeRead = detector("FIN_LARGE_READ", ({ sessions, days, root }, {
   ];
 });
 
+export const largeImage = detector("FIN_LARGE_IMAGE", ({ sessions, days }, { minTokens, keepTokens }) => {
+  let usd = 0;
+  let count = 0;
+  let tokens = 0;
+  let excess = 0;
+  let carried = 0;
+  let affected = 0;
+  let largest: { width: number; height: number; tokens: number } | undefined;
+  for (const s of sessions) {
+    const large = (s.images ?? []).filter((i) => i.tokens >= minTokens); // sessions parsed before #73 have none
+    if (!large.length) continue;
+    affected++;
+    const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    const share1h = share1hOf(s);
+    for (const i of large) {
+      // What a smaller image saves: the tokens above `keepTokens`, written once and read back while it stays.
+      const x = i.tokens - keepTokens;
+      count++;
+      tokens += i.tokens;
+      excess += x;
+      carried += x * i.steps;
+      usd += carriedCost(x, i.steps, p, share1h);
+      if (!largest || i.tokens > largest.tokens) largest = i;
+    }
+  }
+  if (!count) return [];
+  usd = monthly(usd, days);
+  const size = `${largest!.width}×${largest!.height}`;
+  return [
+    {
+      ruleId: "FIN_LARGE_IMAGE",
+      severity: sev(usd),
+      message: `${count} image(s) of ${minTokens.toLocaleString("en")}+ tokens in ${affected} session(s) put ${tokens.toLocaleString("en")} tokens into context (largest ${size}, ${largest!.tokens.toLocaleString("en")} tokens)`,
+      files: [],
+      data: { images: count, sessions: affected, tokens, excessTokens: excess, carriedTokens: carried, largestSize: size, largestTokens: largest!.tokens, keepTokens, days },
+      monthlySavingsUsd: round(usd),
+    },
+  ];
+});
+
 export const repeatedSkill = detector("FIN_REPEATED_SKILL", ({ sessions, days }, { minLoads }) => {
   const bySkill = new Map<string, { repeats: number; wasted: number }>();
   let usd = 0;
@@ -517,4 +557,4 @@ export const costlySkill = detector("FIN_COSTLY_SKILL", ({ sessions, days, files
     });
 });
 
-export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, repeatedFetch, compactionReread, largeOutput, largeRead, repeatedSkill, unusedSkill, costlySkill] as Detector[];
+export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, repeatedFetch, compactionReread, largeOutput, largeRead, largeImage, repeatedSkill, unusedSkill, costlySkill] as Detector[];
