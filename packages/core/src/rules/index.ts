@@ -5,6 +5,7 @@ import { contextBloat } from "./contextBloat.js";
 import { duplicates } from "./duplicates.js";
 import { secretLeak } from "./secretLeak.js";
 import { skillBudget } from "./skillBudget.js";
+import { skillStructure } from "./skillStructure.js";
 import { skills } from "./skills.js";
 import { noEffectInstruction } from "./noEffectInstruction.js";
 import { offStackInstruction } from "./offStackInstruction.js";
@@ -25,7 +26,7 @@ export { scopeOf, scopedTargets } from "./pathScopedInstruction.js";
 export { staleReferences } from "./staleReference.js";
 export { NO_EFFECT_ADJECTIVES, NO_EFFECT_PHRASES, noEffectPhrase } from "./noEffectInstruction.js";
 
-export const rules: Rule[] = [brokenLink, contextBloat, duplicates, skills, secretLeak, syntax, bloatIgnore, staleReference, repeatedInstruction, noEffectInstruction, skillBudget, toolchainOverlap, offStackInstruction, pathScopedInstruction];
+export const rules: Rule[] = [brokenLink, contextBloat, duplicates, skills, secretLeak, syntax, bloatIgnore, staleReference, repeatedInstruction, noEffectInstruction, skillBudget, skillStructure, toolchainOverlap, offStackInstruction, pathScopedInstruction];
 
 /** Reported by `applyConfig`, not by a check of its own, so it has meta but no `Rule` object. */
 export const unusedDisableMeta: RuleMeta = {

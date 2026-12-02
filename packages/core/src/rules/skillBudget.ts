@@ -12,6 +12,8 @@ const Options = z.object({
   tokens: z.number().int().positive().default(5000),
   /** Description similarity (content words, Jaccard) above which two skills compete for the same requests. */
   similarity: z.number().gt(0).lt(1).default(0.35),
+  /** Name + description tokens of all skills one harness loads; they sit in the context from session start. */
+  descriptionTokens: z.number().int().positive().default(2000),
 });
 
 interface Skill {
@@ -27,16 +29,17 @@ interface Skill {
 export const skillBudget: Rule<z.infer<typeof Options>> = {
   id: ID,
   meta: {
-    description: "Keep skill bodies small and skill descriptions distinct",
+    description: "Keep skill bodies small and skill descriptions short and distinct",
     type: "suggestion",
     docs: docsUrl(ID),
     fixable: false,
     options: Options,
   },
-  check: ({ files }, { tokens: limit, similarity: threshold }) => {
+  check: ({ files }, { tokens: limit, similarity: threshold, descriptionTokens }) => {
     const out: Finding[] = [];
     const skills: Skill[] = [];
     const seen = new Set<string>();
+    const listed = new Map<string, { rel: string; tokens: number }[]>();
     for (const f of files) {
       if (f.role !== "skill" || !f.text || f.broken) continue;
       const real = f.realpath ?? f.path;
@@ -53,8 +56,24 @@ export const skillBudget: Rule<z.infer<typeof Options>> = {
           data: { kind: "size", tokens: bodyTokens, threshold: limit },
         });
       const description = typeof data?.description === "string" ? data.description : "";
+      // Same count as the startup load in vitals.ts.
+      const listing = countTokens(`${data?.name ?? ""} ${data?.description ?? ""}`);
+      for (const h of f.harnesses) listed.set(h, [...(listed.get(h) ?? []), { rel: f.rel, tokens: listing }]);
       // Skills without a usable description are ERR_INVALID_SKILL's to report.
       if (description) skills.push({ file: f, name: typeof data?.name === "string" ? data.name : f.rel, description });
+    }
+
+    for (const [harness, list] of listed) {
+      const total = list.reduce((sum, s) => sum + s.tokens, 0);
+      if (total <= descriptionTokens) continue;
+      list.sort((a, b) => b.tokens - a.tokens);
+      out.push({
+        ruleId: ID,
+        severity: "warning",
+        message: `${harness}: ${list.length} skill descriptions take ${total.toLocaleString("en")} tokens at session start (limit ${descriptionTokens.toLocaleString("en")})`,
+        files: list.map((s) => s.rel),
+        data: { kind: "descriptions", harness, skills: list.length, tokens: total, threshold: descriptionTokens },
+      });
     }
 
     for (let i = 0; i < skills.length; i++)
