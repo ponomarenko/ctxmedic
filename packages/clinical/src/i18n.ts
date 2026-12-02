@@ -239,6 +239,13 @@ const en: Messages = {
       action: (f) =>
         `Read once and refer back: give reads a line range (offset and limit), read the symbol instead of the whole file, or turn on a read cache in the harness. Most repeated: ${d(f, "worstFile")} (${n(d(f, "worstRepeats"))} repeats).`,
     },
+    FIN_REPEATED_SKILL: {
+      name: "Relapse",
+      prognosis: (f) =>
+        `${n(d(f, "repeats"))} skill loads put instructions the agent already had into context again: ${n(d(f, "wastedTokens"))} tokens, then carried on every later step (${n(d(f, "carriedTokens"))} token-steps in ${d(f, "days")} days).`,
+      action: (f) =>
+        `Load each skill once per session: avoid re-running its slash command in loops, and start the skill with a short summary so a reload costs little. Most reloaded: ${d(f, "worstSkill")} (${n(d(f, "worstRepeats"))} repeats).`,
+    },
     FIN_REPEATED_COMMAND: {
       name: "Checking Compulsion",
       prognosis: (f) =>

@@ -2,7 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { analyze, costOf, parseClaude, parseCodex, SkillTracker, skillName } from "@ctxmedic/finops";
+import type { ScannedFile } from "@ctxmedic/core";
+import { analyze, costOf, parseClaude, parseCodex, repeatedSkill, SkillTracker, skillName, type SessionStats, type SkillUse } from "@ctxmedic/finops";
 
 const BODY = "Deploy the app.\n".repeat(50);
 
@@ -171,5 +172,29 @@ describe("parseCodex: skills", () => {
     const s = await parseRows([turn(), call("a", "cat skills/deploy/SKILL.md"), out("a"), tokens(), call("b", "sed -n '1,200p' skills/deploy/SKILL.md"), out("b"), tokens()]);
     expect(s.skills[0]).toMatchObject({ name: "deploy", loads: 2, repeats: 1 });
     expect(s.reads).toEqual([]);
+  });
+});
+
+// ---- Detectors (Tasks 4-6) ----
+const stats = (skills: Partial<SkillUse>[], extra: Partial<SessionStats> = {}): SessionStats => ({
+  file: "s", harness: "claude-code", steps: 10, models: { [MODEL]: { steps: 10, input: 0, output: 0, cacheRead: 300_000, cacheWrite: 0, costUsd: 1 } },
+  mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], commands: [], outputs: [],
+  skills: skills.map((k) => ({ name: "deploy", loads: 1, repeats: 0, bodyTokens: 2_000, wastedTokens: 0, carriedTokens: 0, windowsUsd: [], ...k })),
+  cwd: "/r",
+  ...extra,
+});
+const input = (sessions: SessionStats[], files: ScannedFile[] = []) => ({ sessions, days: 30, files, root: "/r" });
+
+describe("FIN_REPEATED_SKILL", () => {
+  it("reports avoidable loads with their cost, and names the worst skill", () => {
+    const [f, ...rest] = repeatedSkill.check(input([stats([{ loads: 3, repeats: 2, wastedTokens: 4_000, carriedTokens: 20_000 }])]), { minLoads: 2 });
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ ruleId: "FIN_REPEATED_SKILL", data: { repeats: 2, worstSkill: "deploy", worstRepeats: 2, sessions: 1 } });
+    expect(f!.monthlySavingsUsd).toBeGreaterThan(0);
+  });
+
+  it("ignores loads split by compaction and honors minLoads", () => {
+    expect(repeatedSkill.check(input([stats([{ loads: 2, repeats: 0 }])]), { minLoads: 2 })).toEqual([]);
+    expect(repeatedSkill.check(input([stats([{ loads: 3, repeats: 2, wastedTokens: 4_000 }])]), { minLoads: 4 })).toEqual([]);
   });
 });

@@ -308,4 +308,43 @@ export const largeOutput = detector("FIN_LARGE_OUTPUT", ({ sessions, days }, { m
     });
 });
 
-export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, compactionReread, largeOutput] as Detector[];
+export const repeatedSkill = detector("FIN_REPEATED_SKILL", ({ sessions, days }, { minLoads }) => {
+  const bySkill = new Map<string, { repeats: number; wasted: number }>();
+  let usd = 0;
+  let repeats = 0;
+  let wasted = 0;
+  let carried = 0;
+  let affected = 0;
+  for (const s of sessions) {
+    const hit = (s.skills ?? []).filter((k) => k.repeats > 0 && k.loads >= minLoads); // sessions parsed before #75 have none
+    if (!hit.length) continue;
+    affected++;
+    const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    for (const k of hit) {
+      repeats += k.repeats;
+      wasted += k.wastedTokens;
+      carried += k.carriedTokens;
+      // Like a repeated read: the body is written to the cache again, then read back on every later step.
+      usd += (k.wastedTokens * p.cacheWrite + k.carriedTokens * p.cacheRead) / 1e6;
+      const b = bySkill.get(k.name) ?? { repeats: 0, wasted: 0 };
+      b.repeats += k.repeats;
+      b.wasted += k.wastedTokens;
+      bySkill.set(k.name, b);
+    }
+  }
+  if (!repeats) return [];
+  usd = monthly(usd, days);
+  const [worstSkill, worst] = [...bySkill].sort((a, b) => b[1].wasted - a[1].wasted || b[1].repeats - a[1].repeats)[0]!;
+  return [
+    {
+      ruleId: "FIN_REPEATED_SKILL",
+      severity: sev(usd),
+      message: `${repeats} repeated skill load(s) in ${affected} session(s) put ${wasted.toLocaleString("en")} tokens of skill instructions into context again`,
+      files: [],
+      data: { repeats, skills: bySkill.size, sessions: affected, wastedTokens: wasted, carriedTokens: carried, worstSkill, worstRepeats: worst.repeats, days },
+      monthlySavingsUsd: round(usd),
+    },
+  ];
+});
+
+export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, compactionReread, largeOutput, repeatedSkill] as Detector[];

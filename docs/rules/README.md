@@ -31,6 +31,7 @@ Rules with `FIN_` read your local session logs; the others read config files.
 | [`FIN_REPEATED_COMMAND`](FIN_REPEATED_COMMAND.md) | Do not re-run a command when nothing changed since its last run | `suggestion` |  | ✔ |
 | [`FIN_COMPACTION_REREAD`](FIN_COMPACTION_REREAD.md) | Keep what compaction loses: files read again after it | `suggestion` |  | ✔ |
 | [`FIN_LARGE_OUTPUT`](FIN_LARGE_OUTPUT.md) | Trim long command output before it enters context | `suggestion` |  | ✔ |
+| [`FIN_REPEATED_SKILL`](FIN_REPEATED_SKILL.md) | Do not load the same skill twice in one session | `suggestion` |  | ✔ |
 
 ## Configuring rules
 

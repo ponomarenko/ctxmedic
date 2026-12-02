@@ -1086,6 +1086,47 @@
             }
           ],
           "description": "Trim long command output before it enters context. https://github.com/ponomarenko/ctxmedic/blob/main/docs/rules/FIN_LARGE_OUTPUT.md"
+        },
+        "FIN_REPEATED_SKILL": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RuleLevel"
+            },
+            {
+              "type": "array",
+              "items": [
+                {
+                  "$ref": "#/definitions/RuleLevel"
+                }
+              ],
+              "additionalItems": false,
+              "minItems": 1,
+              "maxItems": 1
+            },
+            {
+              "type": "array",
+              "items": [
+                {
+                  "$ref": "#/definitions/RuleLevel"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "minLoads": {
+                      "default": 2,
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                }
+              ],
+              "additionalItems": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ],
+          "description": "Do not load the same skill twice in one session. https://github.com/ponomarenko/ctxmedic/blob/main/docs/rules/FIN_REPEATED_SKILL.md"
         }
       },
       "additionalProperties": false,
