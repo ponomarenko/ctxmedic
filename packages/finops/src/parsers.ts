@@ -6,7 +6,7 @@ import { costOf } from "./pricing.js";
 import { CommandTracker, type CommandRuns } from "./commands.js";
 import { FetchTracker, type UrlFetches } from "./fetches.js";
 import { OutputTracker, type LargeOutputs } from "./outputs.js";
-import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads, type LostReads } from "./reads.js";
+import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads, type LargeRead, type LostReads } from "./reads.js";
 import { SkillTracker, type SkillUse } from "./skills.js";
 
 export interface Usage {
@@ -37,6 +37,10 @@ export interface SessionStats {
   reads: FileReads[];
   /** Files read again after compaction (FIN_COMPACTION_REREAD); aggregates only. */
   rereads: LostReads[];
+  /** Large first reads of files, with the steps they stay in context (FIN_LARGE_READ); sizes only. */
+  largeReads: LargeRead[];
+  /** Cache-write tokens at the 1-hour rate (Claude Code); the rest were written at the 5-minute rate. */
+  cacheWrite1h?: number;
   /** Shell commands run again with nothing changed in between (FIN_REPEATED_COMMAND); aggregates only. */
   commands: CommandRuns[];
   /** Large shell outputs per command family (FIN_LARGE_OUTPUT); sizes only. */
@@ -62,7 +66,7 @@ const userText = (content: unknown): string =>
   typeof content === "string" ? content : Array.isArray(content) ? content.map((c: any) => (c?.type === "text" ? String(c.text ?? "") : "")).join("") : "";
 
 function blank(file: string, harness: SessionStats["harness"]): SessionStats {
-  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], commands: [], outputs: [], fetches: [], skills: [] };
+  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], largeReads: [], commands: [], outputs: [], fetches: [], skills: [] };
 }
 
 function addStep(s: SessionStats, model: string, u: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number }) {
@@ -193,7 +197,7 @@ export async function parseClaude(file: string): Promise<SessionStats> {
       else if (c.name === "WebFetch" && typeof input.url === "string") fetches.call(c.id, input.url);
     }
   }
-  ({ reads: s.reads, rereads: s.rereads } = reads.finish(steps.size));
+  ({ reads: s.reads, rereads: s.rereads, largeReads: s.largeReads } = reads.finish(steps.size));
   s.commands = cmds.finish(steps.size);
   s.outputs = outs.finish(steps.size);
   s.fetches = fetches.finish(steps.size);
@@ -207,6 +211,7 @@ export async function parseClaude(file: string): Promise<SessionStats> {
       cacheWrite1h: u.cache_creation?.ephemeral_1h_input_tokens ?? 0,
     };
     addStep(s, model, usage);
+    s.cacheWrite1h = (s.cacheWrite1h ?? 0) + usage.cacheWrite1h;
     costs.push(costOf(model, usage));
   }
   s.skills = skills.finish(costs);
@@ -256,7 +261,7 @@ export async function parseCodex(file: string): Promise<SessionStats> {
     }
   }
   s.skills = skills.finish(costs);
-  ({ reads: s.reads, rereads: s.rereads } = reads.finish(s.steps));
+  ({ reads: s.reads, rereads: s.rereads, largeReads: s.largeReads } = reads.finish(s.steps));
   s.commands = cmds.finish(s.steps);
   s.outputs = outs.finish(s.steps);
   s.fetches = fetches.finish(s.steps);

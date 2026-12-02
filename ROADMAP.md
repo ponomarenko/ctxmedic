@@ -69,7 +69,7 @@ stays a read-only diagnosis; prescriptions name the runtime fix.
 - [x] The same URL fetched more than once (#74)
 - [x] The same skill loaded more than once per session (#75)
 - [x] Skills never used, and skills far costlier per use than the others
-- [ ] Large reads carried in the prompt cache: cost of the cache write plus every later cache read until compaction (#76)
+- [x] Large reads carried in the prompt cache: cost of the cache write plus every later cache read until compaction (#76)
 - [x] Re-reads after compaction (context lost to the summary) (#77)
 - [ ] Measure detector accuracy and savings on a corpus of real sessions and publish the numbers (#78)
 

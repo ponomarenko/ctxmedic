@@ -1128,6 +1128,53 @@
           ],
           "description": "Trim long command output before it enters context. https://github.com/ponomarenko/ctxmedic/blob/main/docs/rules/FIN_LARGE_OUTPUT.md"
         },
+        "FIN_LARGE_READ": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RuleLevel"
+            },
+            {
+              "type": "array",
+              "items": [
+                {
+                  "$ref": "#/definitions/RuleLevel"
+                }
+              ],
+              "additionalItems": false,
+              "minItems": 1,
+              "maxItems": 1
+            },
+            {
+              "type": "array",
+              "items": [
+                {
+                  "$ref": "#/definitions/RuleLevel"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "minTokens": {
+                      "default": 5000,
+                      "type": "integer",
+                      "minimum": 1000,
+                      "maximum": 9007199254740991
+                    },
+                    "keepTokens": {
+                      "default": 1000,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                }
+              ],
+              "additionalItems": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ],
+          "description": "Read the lines you need, not whole large files. https://github.com/ponomarenko/ctxmedic/blob/main/docs/rules/FIN_LARGE_READ.md"
+        },
         "FIN_REPEATED_SKILL": {
           "anyOf": [
             {

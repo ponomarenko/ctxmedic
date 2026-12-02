@@ -765,3 +765,31 @@ body tokens and one cost per invocation. The parse cache went to version 8.
 - **Known over-count:** a second `WebFetch` of one URL with another prompt
   asks a new question. It is still reported, because one fetch that asks
   everything costs less.
+
+## ADR-045 Large file reads: carried cost with the session's cache-write tier
+`FIN_LARGE_READ` (#76) extends `ReadTracker` (ADR-037, ADR-039) rather than
+adding a tracker: it already sees every file read in both harnesses. Sizes go
+to `SessionStats.largeReads`; the parse cache moves to version 10.
+
+- **First reads only.** A repeat of an unchanged range belongs to
+  `FIN_REPEATED_READ`, the first read after compaction to
+  `FIN_COMPACTION_REREAD`. Only the remaining reads are recorded here, so no
+  read is counted by two rules. Large shell output that is not a file read
+  stays with `FIN_LARGE_OUTPUT`.
+- **Sizes, threshold at check time** (as ADR-040). Per session the parser
+  keeps the 20 largest reads of 1,000 tokens or more: path, tokens, and steps
+  in context until the next compaction (`ContextWindow`). `minTokens` and
+  `keepTokens` apply when the detector runs.
+- **The formula.** `carriedCost(tokens, steps, price, share1h)` in
+  `pricing.ts`: one cache write plus `steps` cache reads. The issue asked to
+  check the write tiers. Anthropic charges 1.25× input for 5-minute writes and
+  2× for 1-hour writes. Claude Code logs the 1-hour part
+  (`cache_creation.ephemeral_1h_input_tokens`), so the parser sums it in
+  `SessionStats.cacheWrite1h`. The write rate is then weighted by the
+  session's 1-hour share. OpenAI has no separate write charge (`cacheWrite` =
+  input). The other detectors still use the 5-minute rate; moving them to
+  `carriedCost` is a follow-up.
+- **The saving is the part above `keepTokens`** (default 1,000), as in
+  `FIN_LARGE_OUTPUT`. It is an upper bound, because some large reads are
+  needed.
+- **One finding for all sessions**, listing the 5 costliest files.

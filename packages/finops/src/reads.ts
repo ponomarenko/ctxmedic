@@ -30,6 +30,20 @@ export interface LostReads {
   carriedTokens: number;
 }
 
+/**
+ * Large first reads of a file (FIN_LARGE_READ, #76, ADR-045): written to the prompt cache once, then read back on
+ * every later step until compaction. Sizes only, like FIN_LARGE_OUTPUT: the detector applies its threshold.
+ */
+export interface LargeRead {
+  path: string;
+  tokens: number;
+  /** Steps the copy stays in context: until the next compaction or the end of the session. */
+  steps: number;
+}
+
+/** The size the parser records reads from; a detector threshold below it sees nothing smaller. */
+export const LARGE_READ_FLOOR = 1_000;
+
 /** Per session, the files with the most waste first; more are dropped to keep the parse cache small. */
 export const MAX_FILES_PER_SESSION = 20;
 
@@ -40,6 +54,7 @@ interface Pending {
 
 export class ReadTracker {
   private files = new Map<string, { reads: number; repeats: Copy[]; rereads: Copy[] }>();
+  private large: { path: string; copy: Copy }[] = [];
   /** `path#range` keys read since the file last changed. */
   private fresh = new Set<string>();
   private pending = new Map<string, Pending>();
@@ -65,6 +80,11 @@ export class ReadTracker {
     f.reads++;
     if (this.fresh.has(key)) f.repeats.push(this.context.copy(countTokens(text), step));
     else if (this.lost.delete(call.path)) f.rereads.push(this.context.copy(countTokens(text), step));
+    // A repeat or re-read is FIN_REPEATED_READ's or FIN_COMPACTION_REREAD's; a large new read is FIN_LARGE_READ's.
+    else if (text.length >= LARGE_READ_FLOOR * 2) {
+      const tokens = countTokens(text);
+      if (tokens >= LARGE_READ_FLOOR) this.large.push({ path: call.path, copy: this.context.copy(tokens, step) });
+    }
     this.fresh.add(key);
     this.window.add(call.path);
     this.files.set(call.path, f);
@@ -87,7 +107,7 @@ export class ReadTracker {
     this.context.compacted(step);
   }
 
-  finish(totalSteps: number): { reads: FileReads[]; rereads: LostReads[] } {
+  finish(totalSteps: number): { reads: FileReads[]; rereads: LostReads[]; largeReads: LargeRead[] } {
     const files = [...this.files];
     const top = <T extends { path: string }>(rows: T[], tokens: (r: T) => number) =>
       rows.sort((a, b) => tokens(b) - tokens(a) || a.path.localeCompare(b.path)).slice(0, MAX_FILES_PER_SESSION);
@@ -115,6 +135,10 @@ export class ReadTracker {
           })),
         (r) => r.tokens,
       ),
+      largeReads: this.large
+        .map(({ path: p, copy }) => ({ path: redactSecrets(p), tokens: copy.tokens, steps: this.context.stays(copy, totalSteps) }))
+        .sort((a, b) => b.tokens * (b.steps + 1) - a.tokens * (a.steps + 1) || a.path.localeCompare(b.path))
+        .slice(0, MAX_FILES_PER_SESSION),
     };
   }
 }

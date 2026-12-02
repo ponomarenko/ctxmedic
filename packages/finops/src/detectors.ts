@@ -1,6 +1,6 @@
 import path from "node:path";
 import { countTokens, finopsMeta, mcpServers, parseFrontmatter, type FinId, type FinOptionsOf, type Finding, type RuleMeta, type ScannedFile } from "@ctxmedic/core";
-import { costOf, lighterModel, priceOf } from "./pricing.js";
+import { carriedCost, costOf, lighterModel, priceOf } from "./pricing.js";
 import type { SessionStats } from "./parsers.js";
 import { skillName } from "./skills.js";
 
@@ -347,6 +347,53 @@ export const largeOutput = detector("FIN_LARGE_OUTPUT", ({ sessions, days }, { m
     });
 });
 
+export const largeRead = detector("FIN_LARGE_READ", ({ sessions, days, root }, { minTokens, keepTokens }) => {
+  const byFile = new Map<string, { reads: number; max: number; usd: number }>();
+  let usd = 0;
+  let reads = 0;
+  let tokens = 0;
+  let excess = 0;
+  let carried = 0;
+  let affected = 0;
+  for (const s of sessions) {
+    const large = (s.largeReads ?? []).filter((r) => r.tokens >= minTokens); // sessions parsed before #76 have none
+    if (!large.length) continue;
+    affected++;
+    const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    const written = Object.values(s.models).reduce((n, m) => n + m.cacheWrite, 0);
+    const share1h = written ? Math.min(1, (s.cacheWrite1h ?? 0) / written) : 0;
+    for (const r of large) {
+      // What a narrower read saves: the tokens above `keepTokens`, written once and read back while they stay.
+      const x = r.tokens - keepTokens;
+      const cost = carriedCost(x, r.steps, p, share1h);
+      reads++;
+      tokens += r.tokens;
+      excess += x;
+      carried += x * r.steps;
+      usd += cost;
+      const f = byFile.get(r.path) ?? { reads: 0, max: 0, usd: 0 };
+      f.reads++;
+      f.max = Math.max(f.max, r.tokens);
+      f.usd += cost;
+      byFile.set(r.path, f);
+    }
+  }
+  if (!reads) return [];
+  usd = monthly(usd, days);
+  const top = [...byFile].sort((a, b) => b[1].usd - a[1].usd || a[0].localeCompare(b[0]));
+  const [worstPath, worst] = top[0]!;
+  return [
+    {
+      ruleId: "FIN_LARGE_READ",
+      severity: sev(usd),
+      message: `${reads} file read(s) of ${minTokens.toLocaleString("en")}+ tokens in ${affected} session(s) stayed in the prompt cache for ${carried.toLocaleString("en")} token-steps beyond a ${keepTokens.toLocaleString("en")}-token read (costliest: ${shown(root, worstPath)})`,
+      files: top.slice(0, 5).map(([p]) => shown(root, p)),
+      data: { reads, files: byFile.size, sessions: affected, tokens, excessTokens: excess, carriedTokens: carried, worstFile: shown(root, worstPath), worstTokens: worst.max, worstReads: worst.reads, days },
+      monthlySavingsUsd: round(usd),
+    },
+  ];
+});
+
 export const repeatedSkill = detector("FIN_REPEATED_SKILL", ({ sessions, days }, { minLoads }) => {
   const bySkill = new Map<string, { repeats: number; wasted: number }>();
   let usd = 0;
@@ -465,4 +512,4 @@ export const costlySkill = detector("FIN_COSTLY_SKILL", ({ sessions, days, files
     });
 });
 
-export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, repeatedFetch, compactionReread, largeOutput, repeatedSkill, unusedSkill, costlySkill] as Detector[];
+export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, repeatedFetch, compactionReread, largeOutput, largeRead, repeatedSkill, unusedSkill, costlySkill] as Detector[];

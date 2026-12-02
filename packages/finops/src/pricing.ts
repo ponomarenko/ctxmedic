@@ -54,6 +54,15 @@ export function lighterModel(model: string): string | undefined {
   return undefined;
 }
 
+/**
+ * USD a tool result of `tokens` costs while it stays in context `steps` steps: one cache write, then a cache read on
+ * every later step (ADR-045). `share1h` is the part of the session's cache writes at the 1-hour rate (2× input).
+ */
+export function carriedCost(tokens: number, steps: number, p: Price, share1h = 0): number {
+  const write = share1h * p.input * 2 + (1 - share1h) * p.cacheWrite;
+  return (tokens * write + tokens * steps * p.cacheRead) / 1e6;
+}
+
 export interface TokenUse {
   input: number;
   output: number;

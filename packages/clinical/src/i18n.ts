@@ -246,6 +246,13 @@ const en: Messages = {
       action: (f) =>
         `Fetch a page once and refer back: ask everything you need from it in one fetch, or save it to a file the agent can read in parts. Most fetched: ${d(f, "worstUrl")} (${n(d(f, "worstRepeats"))} repeats).`,
     },
+    FIN_LARGE_READ: {
+      name: "Gluttony",
+      prognosis: (f) =>
+        `${n(d(f, "reads"))} large file read(s) put ${n(d(f, "tokens"))} tokens into context, ${n(d(f, "excessTokens"))} of them beyond a narrow read. Each is written to the prompt cache once, then read back on every later step until compaction (${n(d(f, "carriedTokens"))} token-steps in ${d(f, "days")} days).`,
+      action: (f) =>
+        `Read the part you need: search first (\`grep -n\`, a symbol search), then read a line range (offset and limit, \`sed -n '120,180p'\`). Costliest: ${d(f, "worstFile")} (${n(d(f, "worstTokens"))} tokens per read).`,
+    },
     FIN_REPEATED_SKILL: {
       name: "Relapse",
       prognosis: (f) =>
