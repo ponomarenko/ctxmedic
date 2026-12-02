@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.27.0](https://github.com/ponomarenko/ctxmedic/compare/v0.26.1...v0.27.0) (2026-12-02)
+
+
+### Features
+
+* **finops:** corpus script measures FIN_* hit rates and savings on real session logs ([#170](https://github.com/ponomarenko/ctxmedic/issues/170)) ([e8d35ff](https://github.com/ponomarenko/ctxmedic/commit/e8d35ff246a2b188c5d7a1ae5d47c828b5866f28))
+* **finops:** FIN_LARGE_IMAGE flags screenshots sent at full resolution ([#169](https://github.com/ponomarenko/ctxmedic/issues/169)) ([9a9fb0e](https://github.com/ponomarenko/ctxmedic/commit/9a9fb0e19e05f3f3a985c37cad4e6d2c64a7b687))
+* **finops:** FIN_LARGE_READ prices large file reads carried in the prompt cache ([#166](https://github.com/ponomarenko/ctxmedic/issues/166)) ([d1db026](https://github.com/ponomarenko/ctxmedic/commit/d1db0263e54c93238126c085717cbc65700c73c4))
+* **finops:** FIN_REPEATED_FETCH flags URLs fetched again in one session ([#164](https://github.com/ponomarenko/ctxmedic/issues/164)) ([85fc89d](https://github.com/ponomarenko/ctxmedic/commit/85fc89d32b0c2744da4a2245cf1416745fad9934))
+* **finops:** price cache writes by the 1-hour share in all carried-cost detectors ([#168](https://github.com/ponomarenko/ctxmedic/issues/168)) ([384dc18](https://github.com/ponomarenko/ctxmedic/commit/384dc1815b4981ef0b078e4c8bfbf47be1a2f43a))
+
 ## [0.26.1](https://github.com/ponomarenko/ctxmedic/compare/v0.26.0...v0.26.1) (2026-12-02)
 
 
