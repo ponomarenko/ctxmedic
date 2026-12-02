@@ -1,4 +1,4 @@
-import type { BuiltinRuleId, Finding, SectionType } from "@ctxmedic/core";
+import type { BuiltinRuleId, CapabilityId, Finding, SectionType } from "@ctxmedic/core";
 import { MCP_SCHEMA_TOKENS } from "@ctxmedic/finops";
 import { Lang, type Triage } from "./schema.js";
 
@@ -36,6 +36,16 @@ export interface Messages {
     noBackups: string;
     rulesColumns: { rule: string; level: string; type: string; fix: string; changed: string };
     rulesHint: (configFile: string) => string;
+    capabilities: {
+      title: string;
+      telemetry: string;
+      kinds: Record<"network" | "write" | "execute" | "read" | "protect", string>;
+      optIn: string;
+      always: string;
+      settings: string;
+      enforcedBy: string;
+      items: Record<CapabilityId, { title: string; does: string }>;
+    };
     explain: {
       level: string;
       type: string;
@@ -384,6 +394,53 @@ const en: Messages = {
     noBackups: "No backups in .ctxmedic/backups: nothing to restore.",
     rulesColumns: { rule: "Rule", level: "Level", type: "Type", fix: "Fix", changed: "Changed options" },
     rulesHint: (configFile) => `Levels and options come from ${configFile}. Docs: docs/rules/<RULE>.md`,
+    capabilities: {
+      title: "What this ctxmedic build can do",
+      telemetry: "Telemetry: none. Nothing is sent anywhere unless a feature below that uses the network is turned on.",
+      kinds: { network: "network", write: "writes", execute: "runs code", read: "reads", protect: "protects" },
+      optIn: "off unless turned on",
+      always: "always",
+      settings: "Controlled by",
+      enforcedBy: "Enforced in",
+      items: {
+        "network-ai": {
+          title: "AI second opinion",
+          does: "Only `consult --ai` sends anything off this machine: your instruction files with secrets redacted, to local Ollama or to Anthropic or OpenAI with your own key. For a remote provider it shows the size and asks first.",
+        },
+        "network-ui": {
+          title: "Local Web UI",
+          does: "`ctxmedic ui` serves the UI on 127.0.0.1 only. Requests that change anything need the token generated for that run.",
+        },
+        plugins: {
+          title: "Plugins",
+          does: "Rules from npm packages listed in ctxmedic.config.json. Their code runs with ctxmedic's rights and is not covered by this list (it could use the network), so they load only with --plugins or CTXMEDIC_PLUGINS=1.",
+        },
+        "write-project": {
+          title: "Fixes to your files",
+          does: "Only `treat` and `restore` change project files, through applyFix: every original is backed up to .ctxmedic/backups first. Files with uncommitted git changes are refused without --force, and paths outside the project are refused without --global.",
+        },
+        "write-state": {
+          title: "Its own state",
+          does: "Every run writes its own files to ~/.ctxmedic: history.json (Health Score visits), cache.json (session-log aggregates, no content) and profile.json (consult answers).",
+        },
+        "run-programs": {
+          title: "Other programs",
+          does: "It runs `git` read-only (status and repo checks), and `ui` opens your browser at its local address.",
+        },
+        "read-home": {
+          title: "Global configs",
+          does: "It reads AI tool configs in your home directory (~/.claude, ~/.cursor, ~/.codex and others), read-only.",
+        },
+        "read-logs": {
+          title: "Session logs",
+          does: "It reads local session logs of Claude Code, Codex and Cursor, read-only, to estimate token spend. Only aggregates are cached.",
+        },
+        secrets: {
+          title: "Secret masking",
+          does: "Secrets found in configs are masked in every output: terminal, JSON, UI and anything sent to an AI. A checked-in config cannot turn off security rules; --unlock or CTXMEDIC_UNLOCK must say so for the run.",
+        },
+      },
+    },
     explain: {
       level: "Level",
       type: "Type",

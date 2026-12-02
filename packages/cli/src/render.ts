@@ -1,6 +1,6 @@
 import pc from "picocolors";
 import { DEFAULT_SCAN, messages, t, type ClinicalDiagnosis, type ClinicalReport, type ConsultAdvice, type Lang, type Visit } from "@ctxmedic/clinical";
-import type { FileBudget, FinOpsReport, RuleInfo, SectionType } from "@ctxmedic/core";
+import type { Capabilities, FileBudget, FinOpsReport, RuleInfo, SectionType } from "@ctxmedic/core";
 
 const COLOR = { resuscitation: pc.red, therapy: pc.yellow, preventive: pc.green } as const;
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -114,6 +114,18 @@ export function rules(list: RuleInfo[], lang: Lang, configFile: string): string 
     return r.level === "off" ? pc.dim(line) : line;
   });
   return [pc.bold(row(c.rule, c.level, c.type, c.fix, c.changed)), ...lines, "", pc.dim(m.rulesHint(configFile))].join("\n");
+}
+
+/** `ctxmedic capabilities`: each capability with what turns it on and where its limits are enforced. */
+export function capabilities(c: Capabilities, lang: Lang): string {
+  const m = messages(lang).cli.capabilities;
+  const out = [pc.bold(m.title), pc.green(m.telemetry)];
+  for (const x of c.capabilities) {
+    const text = m.items[x.id];
+    out.push("", `${pc.bold(text.title)}  ${pc.dim(`[${m.kinds[x.kind]} · ${x.optIn ? m.optIn : m.always}]`)}`, `  ${wrap(text.does, 96, "  ")}`);
+    out.push(pc.dim(`  ${m.settings}: ${x.settings.join(", ")}`), pc.dim(`  ${m.enforcedBy}: ${x.enforcedBy.join(", ")}`));
+  }
+  return out.join("\n");
 }
 
 /** The `## Why` and `## Example(s)` sections of a rule's docs page, without code fences. */

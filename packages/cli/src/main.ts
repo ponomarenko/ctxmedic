@@ -22,7 +22,7 @@ import {
   type Anamnesis,
   type Lang,
 } from "@ctxmedic/clinical";
-import { allRuleMeta, applyFix, CONFIG_FILE, ConfigError, describeRules, examine, FixRefusedError, listBackups, loadConfig, loadPlugins, restoreBackup, type FixPlan, type Rule, type RuleInfo } from "@ctxmedic/core";
+import { allRuleMeta, applyFix, capabilities, CONFIG_FILE, ConfigError, describeRules, examine, FixRefusedError, listBackups, loadConfig, loadPlugins, restoreBackup, type FixPlan, type Rule, type RuleInfo } from "@ctxmedic/core";
 import { analyze } from "@ctxmedic/finops";
 import { harnesses } from "@ctxmedic/harnesses";
 import { startServer } from "@ctxmedic/server";
@@ -265,6 +265,15 @@ common(program.command("consult [path]").description("interactive appointment: a
     }
     p.outro(m.goodbye);
   });
+
+program
+  .command("capabilities")
+  .description("what this build can do (network, writes, running code), what turns each on and the code that enforces it")
+  .option("--lang <lang>", "interface language (only en for now)")
+  .option("--json", "print the capabilities as JSON")
+  .action((o: { lang?: string; json?: boolean }) =>
+    console.log(o.json ? JSON.stringify(capabilities, null, 2) : render.capabilities(capabilities, resolveLang(o.lang) as Lang)),
+  );
 
 // Handled in index.ts without loading this module; listed here for `--help`.
 program

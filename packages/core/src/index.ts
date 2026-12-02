@@ -17,3 +17,4 @@ export * from "./config.js";
 export * from "./directives.js";
 export * from "./presets.js";
 export * from "./plugins.js";
+export * from "./capabilities.js";

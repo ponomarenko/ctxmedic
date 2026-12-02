@@ -55,6 +55,7 @@ npx ctxmedic checkup
 | `ctxmedic history` | Health Score over time. |
 | `ctxmedic rules [path]` | Every rule with its effective level and the options `ctxmedic.config.json` changed. `--json`. |
 | `ctxmedic explain <RULE> [path]` | One rule in the terminal: why it matters, an example, and its options with effective values. Accepts the id without its prefix (`context_bloat`) and suggests close ids. `--json`. |
+| `ctxmedic capabilities` | What this build can do (network, writes, running code), what turns each on, and the source files that enforce it. `--json`. A test checks the shipped bundle against it. |
 | `ctxmedic statusline` | One short line for your agent's status bar: the last Health Score for this project, its change, urgent findings and today's spend. Reads cached results only, answers in about 25 ms. See [Status line](#status-line). |
 | `ctxmedic ui` | Local Web UI on `127.0.0.1`: dashboard, diagnoses, FinOps, config graph. |
 
@@ -138,6 +139,12 @@ To silence a rule for one Markdown file: `<!-- ctxmedic-disable WARN_CONTEXT_BLO
 
 ctxmedic is read-only until you approve a fix. Nothing is uploaded: no
 telemetry, no update checks.
+
+`ctxmedic capabilities` lists all of this with the setting that controls each
+item and the code that enforces it. In CI, a test parses every module of the
+bundle that ships and fails the build if any module other than the AI consult
+provider can open a network connection, or if the bundle starts importing an
+npm package nobody reviewed.
 
 **Reads**
 - Project AI configs: `CLAUDE.md`, `AGENTS.md`, `.cursor/rules`, `.windsurfrules`,

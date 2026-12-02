@@ -913,3 +913,40 @@ on every refresh, and the issue sets a 100 ms budget.
 - **The budget is tested.** A CLI test runs the built binary on a fixture
   state folder and requires the best of three warm runs to finish under
   100 ms.
+
+## ADR-051 `ctxmedic capabilities` and a network check on the shipped bundle
+"No network" (CLAUDE.md, ADR on privacy) is a promise. #82 makes it
+checkable.
+
+- **One list, three uses.** `capabilities` (`packages/core/src/capabilities.ts`,
+  contract `Capabilities` in `schema.ts`) lists each thing the build can do
+  beyond reading project files: the AI consult, the local UI server, plugins,
+  fixes, its own state, running `git` and the browser, reading home configs
+  and session logs, and secret masking. Each entry carries what turns it on
+  and the repo files that enforce its limits. The CLI prints it, `--json`
+  prints the validated object, and the texts sit in the message catalog
+  (`cli.capabilities`).
+- **The check runs on the bundle, not on the source tree.** The test builds
+  the CLI with tsup's metafile into a temporary folder, so it does not race
+  the other CLI tests' build. For every bundled module, the TypeScript
+  compiler API finds:
+  - imports, re-exports, dynamic imports and `require` of `http`, `https`,
+    `http2`, `net`, `tls`, `dgram`, `undici` and `ws`;
+  - calls of global `fetch`, `WebSocket`, `EventSource` and
+    `XMLHttpRequest`.
+
+  A method named `fetch` (`app.fetch`) and the text `fetch(es)` do not count,
+  which a regex could not tell apart. Only files named by a `network`
+  capability may match: `packages/clinical/src/ai.ts`, the consult provider,
+  and `packages/server/src/index.ts`, the UI server.
+- **npm dependencies are a reviewed list.** npm packages stay external to the
+  bundle, so their code is not parsed. Instead the test pins the set of npm
+  packages the bundle imports, and adding one fails it until someone checks
+  whether it can reach the network. Only `@hono/node-server` can (it serves
+  the UI on 127.0.0.1), and only the server may import it.
+- **The claims are kept honest.** Every `enforcedBy` path must exist. A
+  mutation check during development (a `fetch` added to
+  `finops/src/cache.ts`) failed the test with the file named.
+- **Plugins are outside the check.** Their code is loaded at run time from
+  `node_modules`, so they stay opt-in (`--plugins`), and the capability says
+  that they can reach the network.

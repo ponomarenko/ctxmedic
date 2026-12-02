@@ -247,3 +247,28 @@ export const PluginInfo = z.object({
 });
 export type PluginInfo = z.infer<typeof PluginInfo>;
 
+/**
+ * What this build can do beyond reading files (#82, ADR-051): each capability, what turns it on, and the source
+ * files that enforce its limits. `ctxmedic capabilities` prints it; a test checks every path exists and that no
+ * bundled module but the ones listed under "network" can open a connection. Texts live in the message catalogs.
+ */
+export const CapabilityId = z.enum(["network-ai", "network-ui", "plugins", "write-project", "write-state", "run-programs", "read-home", "read-logs", "secrets"]);
+export type CapabilityId = z.infer<typeof CapabilityId>;
+
+export const Capability = z.object({
+  id: CapabilityId,
+  kind: z.enum(["network", "write", "execute", "read", "protect"]),
+  /** Off unless a flag or setting turns it on. */
+  optIn: z.boolean(),
+  /** Flags, environment variables or config keys that control it. */
+  settings: z.array(z.string()),
+  /** Repo paths of the code that enforces its limits. */
+  enforcedBy: z.array(z.string()),
+});
+export type Capability = z.infer<typeof Capability>;
+
+export const Capabilities = z.object({
+  telemetry: z.literal(false),
+  capabilities: z.array(Capability),
+});
+export type Capabilities = z.infer<typeof Capabilities>;
