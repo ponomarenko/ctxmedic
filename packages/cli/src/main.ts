@@ -288,7 +288,7 @@ program
       if (!pattern) fail(new FixRefusedError(m.noSkills(h.id, harnesses.filter((x) => x.files.skill?.project?.length).map((x) => x.id).join(", "))));
       // The name becomes a folder: allow only what skill names allow.
       if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(o.skill)) fail(new FixRefusedError(m.badSkillName(o.skill)));
-      files.push([pattern.replace("*", o.skill), m.skill(o.skill)]);
+      files.push([pattern.replaceAll("*", o.skill), m.skill(o.skill)]);
     }
     const fresh = files.filter(([rel]) => {
       const there = fs.existsSync(path.join(root, rel));
