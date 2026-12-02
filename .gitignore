@@ -5,3 +5,4 @@ packages/cli/public/
 .ctxmedic/
 coverage/
 .DS_Store
+.corpus-build/

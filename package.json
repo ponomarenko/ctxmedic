@@ -12,7 +12,8 @@
   "scripts": {
     "build": "pnpm -r --workspace-concurrency=1 run build",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p packages/ui/tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p packages/ui/tsconfig.json",
+    "corpus": "tsup scripts/finops-corpus.ts --no-config --format cjs --platform node --target node20 --out-dir .corpus-build --silent && node .corpus-build/finops-corpus.cjs"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",

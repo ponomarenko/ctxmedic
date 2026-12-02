@@ -27,6 +27,7 @@ presented as a doctor's checkup. Author: Vitalii Ponomarenko. License: FSL-1.1-M
 pnpm install
 pnpm typecheck && pnpm test && pnpm build
 node packages/cli/dist/index.js checkup [path] [--json] [--no-global] [--no-finops]
+CTXMEDIC_HOME=/path/to/corpus pnpm corpus   # FIN_* hit rates and savings on session logs (docs/finops-corpus.md)
 ```
 
 Tests point the home directory at a temp folder with `CTXMEDIC_HOME`; never read the

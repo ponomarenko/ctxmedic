@@ -71,7 +71,7 @@ stays a read-only diagnosis; prescriptions name the runtime fix.
 - [x] Skills never used, and skills far costlier per use than the others
 - [x] Large reads carried in the prompt cache: cost of the cache write plus every later cache read until compaction (#76)
 - [x] Re-reads after compaction (context lost to the summary) (#77)
-- [ ] Measure detector accuracy and savings on a corpus of real sessions and publish the numbers (#78)
+- [x] Measure detector accuracy and savings on a corpus of real sessions and publish the numbers (#78)
 
 ## v0.7 Adoption & trust
 

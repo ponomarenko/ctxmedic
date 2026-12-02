@@ -12,6 +12,7 @@ export * from "./reads.js";
 export * from "./commands.js";
 export * from "./fetches.js";
 export * from "./images.js";
+export * from "./corpus.js";
 export * from "./outputs.js";
 export * from "./skills.js";
 

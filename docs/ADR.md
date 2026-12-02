@@ -837,3 +837,28 @@ to version 11.
 - **Defaults from real logs.** Claude Code already caps screenshots at 1568 px.
   A full-screen one costs about 1,500 tokens, while typical crops cost 200 to
   650. The threshold of 1,000 separates the two.
+
+## ADR-048 Detector accuracy: a local corpus script, shares instead of dollars
+#78 asks for evidence behind the `FIN_*` thresholds.
+
+- **Logic in `finops`, runner in `scripts/`.** `corpusReport(sessions)`
+  (`packages/finops/src/corpus.ts`) runs each detector on each session alone
+  (the hit rate) and on all sessions together (the savings, scaled from the
+  corpus span to 30 days). It does this at the defaults and with each numeric
+  option at half and double. `pnpm corpus` bundles `scripts/finops-corpus.ts`
+  with the `tsup` already in the repo (as CommonJS, because `yaml` uses
+  `require`) and loads logs through `loadSessions`, so any `CTXMEDIC_HOME`
+  works. No new dependency.
+- **Aggregates only.** The report holds counts, rates and dollars. It never
+  holds finding messages, which carry paths, commands and URLs. A test checks
+  this.
+- **Not every rule can be measured from logs.** Rules that need config files
+  (`FIN_UNUSED_MCP`, `FIN_UNUSED_SKILL`) are marked n/a. Rules that compare
+  sessions (`FIN_MODEL_OVERKILL`, `FIN_COSTLY_SKILL`) report corpus savings
+  only, since one session never fires them.
+- **Published as shares of spend.** `docs/finops-corpus.md` gives hit rates
+  and savings as a share of the corpus's run rate. Absolute dollars describe
+  the person more than the rules.
+- **No threshold changes from one corpus.** The first run (290 sessions, one
+  developer) shows a step at each default, so the defaults stay. Changing one
+  needs more corpora.
