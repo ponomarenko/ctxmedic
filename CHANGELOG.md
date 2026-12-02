@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.26.1](https://github.com/ponomarenko/ctxmedic/compare/v0.26.0...v0.26.1) (2026-12-02)
+
+
+### Build System
+
+* Bump @clack/prompts from 0.9.1 to 1.9.0 ([#145](https://github.com/ponomarenko/ctxmedic/issues/145)) ([5d8a581](https://github.com/ponomarenko/ctxmedic/commit/5d8a581d7fcfed57403f66827b5f4dd45232eda4))
+* Bump @vitejs/plugin-react from 4.7.0 to 6.3.0 ([#146](https://github.com/ponomarenko/ctxmedic/issues/146)) ([e771807](https://github.com/ponomarenko/ctxmedic/commit/e771807d6201fffd04b0196424c6eb778885f6fd))
+* bump react to 19 to match react-dom 19 ([#163](https://github.com/ponomarenko/ctxmedic/issues/163)) ([0d472f2](https://github.com/ponomarenko/ctxmedic/commit/0d472f28ff4ed663f4ef75f53fda927b5cf8e138))
+* Bump react-dom and @types/react-dom ([#148](https://github.com/ponomarenko/ctxmedic/issues/148)) ([1f78963](https://github.com/ponomarenko/ctxmedic/commit/1f789632aa75a4b066e6f5e1d8718f20b791c885))
+* Bump the minor-and-patch group with 4 updates ([#144](https://github.com/ponomarenko/ctxmedic/issues/144)) ([106c5d7](https://github.com/ponomarenko/ctxmedic/commit/106c5d7bdee71056c97763f75f29ef970afffd67))
+* Bump typescript from 5.9.3 to 6.0.3 ([#147](https://github.com/ponomarenko/ctxmedic/issues/147)) ([97425da](https://github.com/ponomarenko/ctxmedic/commit/97425da57a74aa8327987dca8eafead791b6df6d))
+* drop deprecated baseUrl so TypeScript 6 compiles ([#162](https://github.com/ponomarenko/ctxmedic/issues/162)) ([f9300bf](https://github.com/ponomarenko/ctxmedic/commit/f9300bf8d8547f4b95c975d17a3eaa8bf4f3692a))
+
 ## [0.26.0](https://github.com/ponomarenko/ctxmedic/compare/v0.25.1...v0.26.0) (2026-12-02)
 
 
