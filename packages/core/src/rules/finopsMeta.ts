@@ -37,6 +37,7 @@ export const FinOptions = {
     .object({ minTokens: z.number().int().min(1_000).default(LARGE_OUTPUT_MIN), keepTokens: z.number().int().min(0).default(LARGE_OUTPUT_KEEP) })
     .refine((o) => o.keepTokens < o.minTokens, { message: "keepTokens must be below minTokens" }),
   FIN_REPEATED_SKILL: z.object({ minLoads: z.number().int().min(2).default(REPEATED_SKILL_MIN) }),
+  FIN_UNUSED_SKILL: z.object({}),
 };
 export type FinId = keyof typeof FinOptions;
 export type FinOptionsOf<K extends FinId> = z.infer<(typeof FinOptions)[K]>;
@@ -59,4 +60,5 @@ export const finopsMeta = {
   FIN_COMPACTION_REREAD: meta("FIN_COMPACTION_REREAD", "Keep what compaction loses: files read again after it"),
   FIN_LARGE_OUTPUT: meta("FIN_LARGE_OUTPUT", "Trim long command output before it enters context"),
   FIN_REPEATED_SKILL: meta("FIN_REPEATED_SKILL", "Do not load the same skill twice in one session"),
+  FIN_UNUSED_SKILL: meta("FIN_UNUSED_SKILL", "Remove skills that are never used"),
 } satisfies { [K in FinId]: RuleMeta<FinOptionsOf<K>> };

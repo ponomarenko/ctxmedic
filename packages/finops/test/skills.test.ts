@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ScannedFile } from "@ctxmedic/core";
-import { analyze, costOf, parseClaude, parseCodex, repeatedSkill, SkillTracker, skillName, type SessionStats, type SkillUse } from "@ctxmedic/finops";
+import { analyze, costOf, parseClaude, parseCodex, repeatedSkill, SkillTracker, unusedSkill, skillName, type SessionStats, type SkillUse } from "@ctxmedic/finops";
 
 const BODY = "Deploy the app.\n".repeat(50);
 
@@ -196,5 +196,41 @@ describe("FIN_REPEATED_SKILL", () => {
   it("ignores loads split by compaction and honors minLoads", () => {
     expect(repeatedSkill.check(input([stats([{ loads: 2, repeats: 0 }])]), { minLoads: 2 })).toEqual([]);
     expect(repeatedSkill.check(input([stats([{ loads: 3, repeats: 2, wastedTokens: 4_000 }])]), { minLoads: 4 })).toEqual([]);
+  });
+});
+
+describe("FIN_UNUSED_SKILL", () => {
+  const skillFile = (name: string, scope: "project" | "global" = "project"): ScannedFile => ({
+    path: scope === "project" ? `/r/.claude/skills/${name}/SKILL.md` : `/home/.claude/skills/${name}/SKILL.md`,
+    rel: scope === "project" ? `.claude/skills/${name}/SKILL.md` : `~/.claude/skills/${name}/SKILL.md`,
+    scope,
+    role: "skill",
+    harnesses: ["claude-code"],
+    isSymlink: false,
+    broken: false,
+    loop: false,
+    text: `---\nname: ${name}\ndescription: Deploys the app to production. Use when the user asks to deploy.\n---\nBody.\n`,
+    tokens: 30,
+  });
+
+  it("reports a project skill never loaded in the project's sessions", () => {
+    const [f, ...rest] = unusedSkill.check(input([stats([{ name: "other" }], { steps: 100_000 })], [skillFile("deploy")]), {});
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ ruleId: "FIN_UNUSED_SKILL", files: [".claude/skills/deploy/SKILL.md"], data: { skills: "deploy", harness: "claude-code" } });
+    expect(f!.monthlySavingsUsd).toBeGreaterThan(0);
+  });
+
+  it("matches a skill loaded under a plugin prefix by its bare name", () => {
+    expect(unusedSkill.check(input([stats([{ name: skillName("superpowers:deploy") }])], [skillFile("deploy")]), {})).toEqual([]);
+  });
+
+  it("judges a project skill only on its project's sessions, a global skill on all", () => {
+    const elsewhere = stats([], { cwd: "/elsewhere" });
+    expect(unusedSkill.check(input([elsewhere], [skillFile("deploy")]), {})).toEqual([]);
+    expect(unusedSkill.check(input([elsewhere], [skillFile("deploy", "global")]), {})).toHaveLength(1);
+  });
+
+  it("reports nothing without sessions of the harness", () => {
+    expect(unusedSkill.check(input([stats([], { harness: "codex" })], [skillFile("deploy")]), {})).toEqual([]);
   });
 });

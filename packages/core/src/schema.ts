@@ -31,6 +31,7 @@ export const BuiltinRuleId = z.enum([
   "FIN_COMPACTION_REREAD",
   "FIN_LARGE_OUTPUT",
   "FIN_REPEATED_SKILL",
+  "FIN_UNUSED_SKILL",
 ]);
 export type BuiltinRuleId = z.infer<typeof BuiltinRuleId>;
 

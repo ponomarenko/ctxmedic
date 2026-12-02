@@ -1,7 +1,8 @@
 import path from "node:path";
-import { finopsMeta, mcpServers, type FinId, type FinOptionsOf, type Finding, type RuleMeta, type ScannedFile } from "@ctxmedic/core";
+import { countTokens, finopsMeta, mcpServers, parseFrontmatter, type FinId, type FinOptionsOf, type Finding, type RuleMeta, type ScannedFile } from "@ctxmedic/core";
 import { costOf, lighterModel, priceOf } from "./pricing.js";
 import type { SessionStats } from "./parsers.js";
+import { skillName } from "./skills.js";
 
 // Defaults now live with the options contract in core; re-exported for existing imports.
 export {
@@ -347,4 +348,44 @@ export const repeatedSkill = detector("FIN_REPEATED_SKILL", ({ sessions, days },
   ];
 });
 
-export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, compactionReread, largeOutput, repeatedSkill] as Detector[];
+/** A project skill is only available in sessions that ran in the project. */
+const inProject = (s: SessionStats, root: string) => {
+  if (!s.cwd) return false;
+  const rel = path.relative(path.resolve(root), path.resolve(s.cwd));
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+};
+
+export const unusedSkill = detector("FIN_UNUSED_SKILL", ({ sessions, days, files, root }) => {
+  const out: Finding[] = [];
+  const byHarness = new Map<string, { rel: string; name: string; tokens: number; steps: number; model: string }[]>();
+  for (const f of files) {
+    if (f.role !== "skill" || !f.text || f.broken) continue;
+    const { data } = parseFrontmatter(f.text);
+    const name = typeof data?.name === "string" ? data.name : skillName(f.path);
+    for (const hid of f.harnesses) {
+      // shortcut: only harnesses whose profile lists skill paths (Claude Code) have scanned skills; Codex needs its paths in the profile first.
+      const hs = sessions.filter((s) => s.harness === hid && (f.scope === "global" || inProject(s, root)));
+      if (!hs.length) continue; // no evidence
+      if (hs.some((s) => (s.skills ?? []).some((k) => k.name === name))) continue;
+      const list = byHarness.get(hid) ?? [];
+      list.push({ rel: f.rel, name, tokens: countTokens(`${data?.name ?? ""} ${data?.description ?? ""}`), steps: hs.reduce((n, s) => n + s.steps, 0), model: dominant(hs) ?? "claude-sonnet-5-5" });
+      byHarness.set(hid, list);
+    }
+  }
+  for (const [harness, idle] of byHarness) {
+    // Name and description ride in every request of every session that could load the skill.
+    const usd = monthly(idle.reduce((n, k) => n + (k.tokens * k.steps * priceOf(k.model).price.cacheRead) / 1e6, 0), days);
+    const tokens = idle.reduce((n, k) => n + k.tokens, 0);
+    out.push({
+      ruleId: "FIN_UNUSED_SKILL",
+      severity: sev(usd),
+      message: `${idle.length} skill(s) were never loaded in ${days} days of ${harness} sessions: ${idle.map((k) => k.name).join(", ")}`,
+      files: idle.map((k) => k.rel),
+      data: { skills: idle.map((k) => k.name).join(", "), harness, descriptionTokens: tokens, steps: Math.max(...idle.map((k) => k.steps)), days },
+      monthlySavingsUsd: round(usd),
+    });
+  }
+  return out;
+});
+
+export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, compactionReread, largeOutput, repeatedSkill, unusedSkill] as Detector[];

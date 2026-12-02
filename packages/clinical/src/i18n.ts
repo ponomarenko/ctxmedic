@@ -246,6 +246,12 @@ const en: Messages = {
       action: (f) =>
         `Load each skill once per session: avoid re-running its slash command in loops, and start the skill with a short summary so a reload costs little. Most reloaded: ${d(f, "worstSkill")} (${n(d(f, "worstRepeats"))} repeats).`,
     },
+    FIN_UNUSED_SKILL: {
+      name: "Vestigial Organ",
+      prognosis: (f) =>
+        `${n(d(f, "descriptionTokens"))} tokens of skill names and descriptions ride in every request, and in ${d(f, "days")} days of ${d(f, "harness")} sessions the agent never loaded ${d(f, "skills")}.`,
+      action: (f) => `Delete the skills this project no longer needs, or move them out of the skill folder until it does: ${f.files.join(", ")}.`,
+    },
     FIN_REPEATED_COMMAND: {
       name: "Checking Compulsion",
       prognosis: (f) =>
