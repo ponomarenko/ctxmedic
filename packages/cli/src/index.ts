@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as p from "@clack/prompts";
@@ -21,11 +22,12 @@ import {
   type Anamnesis,
   type Lang,
 } from "@ctxmedic/clinical";
-import { applyFix, CONFIG_FILE, ConfigError, describeRules, examine, FixRefusedError, listBackups, loadConfig, loadPlugins, restoreBackup, type FixPlan } from "@ctxmedic/core";
+import { allRuleMeta, applyFix, CONFIG_FILE, ConfigError, describeRules, examine, FixRefusedError, listBackups, loadConfig, loadPlugins, restoreBackup, type FixPlan, type Rule, type RuleInfo } from "@ctxmedic/core";
 import { analyze } from "@ctxmedic/finops";
 import { harnesses } from "@ctxmedic/harnesses";
 import { startServer } from "@ctxmedic/server";
 import * as render from "./render.js";
+import { closeRuleIds, ruleDocSections } from "./render.js";
 
 interface Common {
   lang?: string;
@@ -141,6 +143,51 @@ program
       fail(e);
     }
     console.log(o.json ? JSON.stringify(list, null, 2) : render.rules(list, resolveLang(o.lang) as Lang, CONFIG_FILE));
+  });
+
+/** A rule's docs page: shipped in the package (`rules/`), or read from the repo when run from source. */
+function ruleDoc(id: string): string | undefined {
+  if (!/^[A-Z][A-Z0-9_]*$/.test(id)) return undefined; // plugin rules (plugin/RULE) bring their own docs URL
+  for (const dir of ["../rules/", "../../../docs/rules/"])
+    try {
+      return fs.readFileSync(new URL(`${dir}${id}.md`, import.meta.url), "utf8");
+    } catch {
+      /* not here: try the next place */
+    }
+  return undefined;
+}
+
+program
+  .command("explain <rule> [path]")
+  .description("explain a rule: why it matters, an example, and its options with effective values")
+  .option("--lang <lang>", "interface language (only en for now)")
+  .option("--json", "print the rule and its docs sections as JSON")
+  .option("--plugins", "also look in the plugins listed in ctxmedic.config.json (runs their code)")
+  .action(async (rule: string, dir: string | undefined, o: { lang?: string; json?: boolean; plugins?: boolean }) => {
+    const root = path.resolve(dir ?? ".");
+    const lang = resolveLang(o.lang) as Lang;
+    const m = messages(lang).cli.explain;
+    let list: RuleInfo[] = [];
+    let extra: Rule[] = [];
+    try {
+      extra = pluginsAllowed(o) ? (await loadPlugins(root, loadConfig(root).plugins)).flatMap((p) => p.rules) : [];
+      list = describeRules(loadConfig(root, extra), extra);
+    } catch (e) {
+      fail(e);
+    }
+    const q = rule.toUpperCase();
+    // A full id, or a unique id without its prefix (context_bloat → WARN_CONTEXT_BLOAT).
+    const suffix = list.filter((r) => r.id.endsWith(`_${q}`) || r.id.endsWith(`/${q}`));
+    const r = list.find((x) => x.id === rule || x.id === q) ?? (suffix.length === 1 ? suffix[0] : undefined);
+    if (!r) {
+      const close = suffix.length > 1 ? [] : closeRuleIds(q, list.map((x) => x.id));
+      console.error(suffix.length > 1 ? m.ambiguous(rule, suffix.map((x) => x.id).join(", ")) : [m.unknown(rule), close.length ? m.didYouMean(close.join(", ")) : m.listAll].join(" "));
+      process.exit(2);
+    }
+    const defaults = allRuleMeta(extra).find(([id]) => id === r.id)?.[1].options?.parse({}) ?? {};
+    const doc = ruleDoc(r.id);
+    if (o.json) return console.log(JSON.stringify({ ...r, ...(doc ? ruleDocSections(doc) : {}) }, null, 2));
+    console.log(render.explain(r, lang, defaults as Record<string, unknown>, doc));
   });
 
 common(program.command("savings [path]").description("FinOps: token spend, cache hit ratio and savings prescriptions"))

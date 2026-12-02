@@ -116,6 +116,58 @@ export function rules(list: RuleInfo[], lang: Lang, configFile: string): string 
   return [pc.bold(row(c.rule, c.level, c.type, c.fix, c.changed)), ...lines, "", pc.dim(m.rulesHint(configFile))].join("\n");
 }
 
+/** The `## Why` and `## Example(s)` sections of a rule's docs page, without code fences. */
+export function ruleDocSections(markdown: string): { why?: string; example?: string } {
+  const sections = new Map<string, string>();
+  for (const part of markdown.split(/^## /m).slice(1)) {
+    const nl = part.indexOf("\n");
+    sections.set(part.slice(0, nl).trim().toLowerCase(), part.slice(nl + 1).replace(/^```.*$\n?/gm, "").trim());
+  }
+  return { why: sections.get("why"), example: sections.get("example") ?? sections.get("examples") };
+}
+
+/** `ctxmedic explain <RULE>`: the card name, the rule's meta and effective options, and its docs page's why and example. */
+export function explain(r: RuleInfo, lang: Lang, defaults: Record<string, unknown>, doc?: string): string {
+  const m = messages(lang).cli.explain;
+  const name = (messages(lang).cards as Record<string, { name: string } | undefined>)[r.id]?.name;
+  const { why, example } = doc ? ruleDocSections(doc) : {};
+  const facts = [
+    `${m.level}: ${r.level}`,
+    `${m.type}: ${r.type}`,
+    `${m.fix}: ${r.fixable ? m.yes : m.no}`,
+    `${m.source}: ${m.sources[r.source]}`,
+  ].join("   ");
+  const opts = Object.entries(r.options);
+  const w = Math.max(0, ...opts.map(([k]) => k.length)) + 2;
+  const out = [pc.bold(r.id) + (name ? `  ${pc.cyan(name)}` : ""), r.description, pc.dim(facts)];
+  if (why) out.push("", pc.bold(m.why), why);
+  if (example) out.push("", pc.bold(m.example), example);
+  out.push("", pc.bold(m.options));
+  if (!opts.length) out.push(pc.dim(`  ${m.noOptions}`));
+  for (const [k, v] of opts) {
+    const line = `  ${k.padEnd(w)}${JSON.stringify(v)}`;
+    out.push(k in r.changed ? `${line}  ${pc.yellow(`(${m.defaultValue(JSON.stringify(defaults[k]))})`)}` : line);
+  }
+  out.push("", `${m.docs}: ${r.docs}`);
+  return out.join("\n");
+}
+
+/** Rule ids close to `query`: those containing it, then the nearest by edit distance; at most 3. */
+export function closeRuleIds(query: string, ids: string[]): string[] {
+  const q = query.toUpperCase();
+  const dist = (a: string, b: string) => {
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length]!;
+  };
+  const scored = ids.map((id) => ({ id, d: id.includes(q) || q.includes(id) ? 0 : dist(q, id) }));
+  const near = scored.filter((s) => s.d <= Math.max(3, Math.floor(q.length / 3)));
+  return near.sort((a, b) => a.d - b.d || a.id.localeCompare(b.id)).slice(0, 3).map((s) => s.id);
+}
 
 const TYPE_COLOR: Record<SectionType, (s: string) => string> = {
   rules: pc.green,

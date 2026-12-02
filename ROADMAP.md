@@ -77,7 +77,7 @@ stays a read-only diagnosis; prescriptions name the runtime fix.
 
 - [ ] `ctxmedic install <agent>`: add a skill or rule so the agent runs a checkup on request (#79)
 - [ ] `ctxmedic init`: healthy starter instruction files per harness (#80)
-- [ ] `ctxmedic explain <RULE>`: the rule card in the terminal (#81)
+- [x] `ctxmedic explain <RULE>`: the rule card in the terminal (#81)
 - [ ] `ctxmedic capabilities`: what the build can do (network, writes), with the setting and code that enforce each; a test fails the build if a module can open a network connection (#82)
 - [x] Security settings (secret masking, write limits) cannot be weakened by a checked-in config; the report names environment overrides (#83)
 - [ ] Status line: Health Score and session cost in the agent's status line (#84)

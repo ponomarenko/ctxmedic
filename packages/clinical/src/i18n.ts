@@ -36,6 +36,25 @@ export interface Messages {
     noBackups: string;
     rulesColumns: { rule: string; level: string; type: string; fix: string; changed: string };
     rulesHint: (configFile: string) => string;
+    explain: {
+      level: string;
+      type: string;
+      fix: string;
+      source: string;
+      sources: { config: string; "session-logs": string };
+      yes: string;
+      no: string;
+      why: string;
+      example: string;
+      options: string;
+      noOptions: string;
+      defaultValue: (value: string) => string;
+      docs: string;
+      unknown: (id: string) => string;
+      didYouMean: (ids: string) => string;
+      listAll: string;
+      ambiguous: (id: string, ids: string) => string;
+    };
     restoreHint: string;
     restored: (id: string) => string;
     noAutoFix: string;
@@ -365,6 +384,25 @@ const en: Messages = {
     noBackups: "No backups in .ctxmedic/backups: nothing to restore.",
     rulesColumns: { rule: "Rule", level: "Level", type: "Type", fix: "Fix", changed: "Changed options" },
     rulesHint: (configFile) => `Levels and options come from ${configFile}. Docs: docs/rules/<RULE>.md`,
+    explain: {
+      level: "Level",
+      type: "Type",
+      fix: "Auto-fix",
+      source: "Reads",
+      sources: { config: "config files", "session-logs": "session logs" },
+      yes: "yes",
+      no: "no",
+      why: "Why",
+      example: "Example",
+      options: "Options (effective values)",
+      noOptions: "No options.",
+      defaultValue: (value) => `default ${value}`,
+      docs: "Docs",
+      unknown: (id) => `Unknown rule: ${id}.`,
+      didYouMean: (ids) => `Did you mean: ${ids}?`,
+      listAll: "List all rules: ctxmedic rules",
+      ambiguous: (id, ids) => `${id} matches several rules: ${ids}. Give the full id.`,
+    },
     restoreHint: "Undo a fix: ctxmedic restore <backup> (or latest)",
     restored: (id) => `Restored backup ${id}`,
     noAutoFix: "No auto-fix: follow the prescription by hand.",

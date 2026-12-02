@@ -41,6 +41,7 @@
   "files": [
     "dist",
     "public",
+    "rules",
     "schema.json",
     "LICENSE",
     "NOTICE",

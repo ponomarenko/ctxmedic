@@ -100,6 +100,34 @@ describe("cli", () => {
     expect(fs.existsSync(path.join(root, ".cursorignore"))).toBe(false);
   });
 
+  it("explain prints every rule, with effective options; unknown ids get close matches", () => {
+    const root = project({ "ctxmedic.config.json": JSON.stringify({ rules: { FIN_LARGE_READ: ["on", { minTokens: 8000 }] } }) });
+    const cli = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, NO_COLOR: "1" } });
+    const list = RuleInfo.array().parse(JSON.parse(cli("rules", "--json").stdout));
+    expect(list.length).toBeGreaterThan(25);
+    for (const r of list) {
+      const out = cli("explain", r.id);
+      expect(out.status, r.id).toBe(0);
+      expect(out.stdout, r.id).toContain(r.id);
+      expect(out.stdout, r.id).toMatch(/\nWhy\n.+/); // every built-in rule has a docs page with a Why section
+      expect(out.stdout, r.id).toContain(`Docs: ${r.docs}`);
+    }
+
+    const read = cli("explain", "large_read").stdout; // a unique id without its prefix
+    expect(read).toContain("FIN_LARGE_READ  Gluttony");
+    expect(read).toMatch(/minTokens\s+8000\s+\(default 5000\)/);
+    expect(read).toMatch(/keepTokens\s+1000\n/);
+    const json = JSON.parse(cli("explain", "FIN_LARGE_READ", "--json").stdout);
+    expect(json).toMatchObject({ id: "FIN_LARGE_READ", changed: { minTokens: 8000 } });
+    expect(json.why).toContain("prompt cache");
+
+    const typo = cli("explain", "WARN_CONTEXT_BLOT");
+    expect(typo.status).toBe(2);
+    expect(typo.stderr).toContain("Did you mean: WARN_CONTEXT_BLOAT?");
+    expect(cli("explain", "repeated").stderr).toContain("FIN_REPEATED_COMMAND, FIN_REPEATED_FETCH, FIN_REPEATED_READ");
+    expect(cli("explain", "xyz").stderr).toContain("List all rules: ctxmedic rules");
+  });
+
   it("rules lists every rule with the level and options from the config", () => {
     const config = { rules: { INFO_UNSUPPORTED_SYNTAX: "off", WARN_CONTEXT_BLOAT: ["on", { tokens: 6000 }] } };
     const root = project({ "ctxmedic.config.json": JSON.stringify(config) });

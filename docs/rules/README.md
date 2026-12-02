@@ -2,6 +2,7 @@
 
 Every finding comes from a rule. Each rule has a page with its reasons,
 examples, options and how to turn it off, in the spirit of ESLint's rule docs.
+In the terminal: `ctxmedic explain <RULE>`.
 Rules with `FIN_` read your local session logs; the others read config files.
 
 | Rule | Checks | Type | Auto-fix | Options |

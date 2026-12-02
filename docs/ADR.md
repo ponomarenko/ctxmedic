@@ -862,3 +862,25 @@ to version 11.
 - **No threshold changes from one corpus.** The first run (290 sessions, one
   developer) shows a step at each default, so the defaults stay. Changing one
   needs more corpora.
+
+## ADR-049 `ctxmedic explain`: rule docs ship with the CLI
+`ctxmedic explain <RULE>` (#81) prints one rule in the terminal.
+
+- **Two sources, no new copy of the text.** Level, type, auto-fix, what the
+  rule reads, and the effective options come from `describeRules`, the same
+  data as `ctxmedic rules`. Defaults come from the rule's `meta.options`, and
+  an option the config changed is shown with its default next to it. "Why"
+  and "Example" are the sections of the rule's `docs/rules/<RULE>.md`. The
+  card name comes from the message catalog.
+- **Docs pages ship in the npm package.** `copy-assets` copies `docs/rules`
+  to `packages/cli/rules`, which is in `files` and gitignored. When the CLI
+  runs from source, it reads `docs/rules` in the repo. Putting the "why" text
+  in the message catalog instead would duplicate each docs page. When other
+  languages come (ADR-015), translated docs pages can sit next to the English
+  ones.
+- **Forgiving ids.** Case is ignored. An id without its prefix works when it
+  is unique (`context_bloat`); if several rules share it, the matches are
+  listed. An unknown id gets up to 3 close ids (substring first, then edit
+  distance), or a hint to `ctxmedic rules`, and exit code 2.
+- **Plugin rules** (`--plugins`) are explained from their `meta`. They have
+  no docs page here, so the output shows their docs URL.
