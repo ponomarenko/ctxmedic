@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.28.0](https://github.com/ponomarenko/ctxmedic/compare/v0.27.0...v0.28.0) (2026-12-02)
+
+
+### Features
+
+* **cli:** ctxmedic capabilities, and a test that holds the shipped bundle to "no network" ([#174](https://github.com/ponomarenko/ctxmedic/issues/174)) ([ecf81eb](https://github.com/ponomarenko/ctxmedic/commit/ecf81eb7531d0e6aaf5803782b694a7497dfe2be))
+* **cli:** ctxmedic explain &lt;RULE&gt; prints a rule's why, example and effective options ([#171](https://github.com/ponomarenko/ctxmedic/issues/171)) ([09ecc1b](https://github.com/ponomarenko/ctxmedic/commit/09ecc1bd6a0d5beed459188b4ecf28addfc0f9ed))
+* **cli:** ctxmedic init writes starter instruction files that pass every rule ([#176](https://github.com/ponomarenko/ctxmedic/issues/176)) ([70347da](https://github.com/ponomarenko/ctxmedic/commit/70347da0c0485418b35f7fe65506d2f0504177da))
+* **cli:** ctxmedic install/uninstall let an agent run a checkup on request ([#177](https://github.com/ponomarenko/ctxmedic/issues/177)) ([d635ae6](https://github.com/ponomarenko/ctxmedic/commit/d635ae6d73f88e534b092a75f9adf4d510218dca))
+* **cli:** ctxmedic statusline prints score and today's cost for an agent's status bar ([#173](https://github.com/ponomarenko/ctxmedic/issues/173)) ([db83438](https://github.com/ponomarenko/ctxmedic/commit/db834380256ff5352fa3f6be7edb29fc41b38002))
+* **cli:** pre-commit hook recipes and checkup --fail-on ([#175](https://github.com/ponomarenko/ctxmedic/issues/175)) ([94b20b9](https://github.com/ponomarenko/ctxmedic/commit/94b20b9951c992441d54b78b1828d166c77a72f3))
+
 ## [0.27.0](https://github.com/ponomarenko/ctxmedic/compare/v0.26.1...v0.27.0) (2026-12-02)
 
 
