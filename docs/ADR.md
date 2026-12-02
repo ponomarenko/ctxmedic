@@ -702,3 +702,36 @@ count).
   the skill folder, reported as a warning: it costs tokens in every session.
 - **No line limit.** A 500-line cap would duplicate `WARN_SKILL_BUDGET`, which
   limits the body in tokens.
+
+## ADR-043 Skill usage from session logs: cost windows and a relative threshold
+Three detectors answer which skills to rewrite and which to remove, from the
+skill loads in session logs: `FIN_COSTLY_SKILL`, `FIN_UNUSED_SKILL` and
+`FIN_REPEATED_SKILL` (#75). A `SkillTracker` (`packages/finops/src/skills.ts`)
+fed by both parsers keeps aggregates only (ADR-037): name, loads, repeats,
+body tokens and one cost per invocation. The parse cache went to version 8.
+
+- **What a load is.** Claude Code: the `Skill` tool when a body follows it
+  (an "already loaded above" answer is not a load), a slash command followed
+  by a skill body, and a `Read` of a `SKILL.md`. Codex: a shell read of a
+  `SKILL.md`. Skill names drop a `plugin:` prefix; a `SKILL.md` names its
+  folder.
+- **`SKILL.md` reads belong to the skill tracker.** `ReadTracker` skips them,
+  so `FIN_REPEATED_READ` no longer reports them; otherwise the same reload
+  would be reported twice. A partial read counts as a load (`shortcut:`).
+- **Cost window.** The cost of the steps from the call through the step
+  before the next user prompt (Claude: a `user` line that is not `isMeta` and
+  holds no tool result; Codex: a `turn_context` line), or the session end. It
+  includes other work in that turn; large skill marketplaces measure it the
+  same way. Only invocations that loaded a body get a window.
+- **Relative threshold.** No cost per use is "too much" on its own, so
+  `FIN_COSTLY_SKILL` compares a skill's mean window with the median of the
+  user's skills that have at least `minCalls` uses, and needs `minSkills`
+  such skills (defaults 3, 3, 3). The median includes the skill itself.
+- **Compaction.** Claude Code puts invoked skills back after compaction. That
+  reload is not a repeat (ADR-039's epochs); the user cannot avoid it.
+- **Unused skills are judged where they can be used.** A project skill counts
+  only sessions whose working directory (`SessionStats.cwd`, new) is in the
+  project; a global skill counts all sessions of the harness. Only the Claude
+  Code profile lists skill paths, so the rule covers Claude Code for now.
+  `FIN_UNUSED_MCP` still counts sessions of all projects; to be aligned.
+

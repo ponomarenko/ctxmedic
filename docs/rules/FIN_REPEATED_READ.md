@@ -30,7 +30,8 @@ What is not a repeat:
 
 - a read that failed;
 - a different range of the same file;
-- a read after compaction (the earlier copy left the context; that case is [`FIN_COMPACTION_REREAD`](FIN_COMPACTION_REREAD.md)).
+- a read after compaction (the earlier copy left the context; that case is [`FIN_COMPACTION_REREAD`](FIN_COMPACTION_REREAD.md));
+- a read of a `SKILL.md`: that is a skill load, reported by [`FIN_REPEATED_SKILL`](FIN_REPEATED_SKILL.md).
 
 For each repeat, the detector counts the tokens of its result (wasted) and those tokens times the steps it stays in context, until the next compaction or the end of the session (carried). It estimates the cost as a cache write of the wasted tokens plus cache reads of the carried ones, at the session's model price, scaled to a month.
 
