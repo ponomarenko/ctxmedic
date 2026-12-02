@@ -89,4 +89,18 @@ describe("examine", () => {
     for (const f of vitals.tokenBudget) expect(Object.values(f.byType).reduce((x, y) => x + y, 0)).toBe(f.tokens);
     expect(vitals.tokenBudget[0]!.tokens).toBe(ex.files.find((f) => f.rel === "CLAUDE.md")!.tokens);
   });
+
+  it("counts a symlinked file once when the root itself is reached through a symlink", async () => {
+    // Like macOS /var -> /private/var, but on every OS.
+    process.env.CTXMEDIC_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-home-"));
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-linked-"));
+    fs.mkdirSync(path.join(base, "real"));
+    fs.symlinkSync("real", path.join(base, "link"));
+    const root = path.join(base, "link");
+    fs.writeFileSync(path.join(root, "AGENTS.md"), "- Use pnpm\n");
+    fs.symlinkSync("AGENTS.md", path.join(root, ".cursorrules"));
+    const ex = await examine(root, harnesses, { global: false });
+    expect(ex.vitals.tokenBudget.map((f) => f.rel)).toEqual(["AGENTS.md"]);
+    expect(ex.files.find((f) => f.rel === ".cursorrules")!.realpath).toBe(path.join(root, "AGENTS.md"));
+  });
 });
