@@ -29,7 +29,7 @@ export const capabilities: Capabilities = Capabilities.parse({
       id: "write-project",
       kind: "write",
       optIn: true,
-      settings: ["treat", "init", "restore", "--dry-run", "--force", "--global"],
+      settings: ["treat", "init", "install", "uninstall", "restore", "--dry-run", "--force", "--global"],
       enforcedBy: ["packages/core/src/fix.ts", "packages/core/src/git.ts"],
     },
     {

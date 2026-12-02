@@ -26,6 +26,7 @@ import { allRuleMeta, applyFix, capabilities, CONFIG_FILE, ConfigError, describe
 import { analyze } from "@ctxmedic/finops";
 import { harnessById, harnesses } from "@ctxmedic/harnesses";
 import { startServer } from "@ctxmedic/server";
+import { installTargets, inUse, targetOp } from "./install.js";
 import * as render from "./render.js";
 import { closeRuleIds, ruleDocSections } from "./render.js";
 
@@ -99,7 +100,7 @@ common(program.command("treat [rx]").description("apply a prescription (e.g. RX-
     const m = messages(c.lang).cli;
     if (manual.length === picked.length) return console.log(pc.yellow(m.noAutoFix));
     const plans = picked.flatMap((d) => (d.finding.fix ? [d.finding.fix as FixPlan] : []));
-    for (const plan of plans) for (const op of plan.ops) console.log(pc.dim(`  ${op.kind === "write" ? "write  " : "symlink"} ${path.relative(c.root, op.path)}${op.kind === "symlink" ? ` → ${op.target}` : ""}`));
+    for (const plan of plans) for (const op of plan.ops) console.log(pc.dim(`  ${op.kind.padEnd(7)} ${path.relative(c.root, op.path)}${op.kind === "symlink" ? ` → ${op.target}` : ""}`));
     if (!o.dryRun && !o.yes) {
       const ok = await p.confirm({ message: m.confirmApply });
       if (p.isCancel(ok) || !ok) return p.cancel(m.cancelled);
@@ -309,6 +310,32 @@ program
     }
     console.log(pc.dim(m.next));
   });
+
+for (const mode of ["install", "uninstall"] as const)
+  program
+    .command(`${mode} <harness>`)
+    .description(
+      mode === "install"
+        ? "let an agent run a checkup on request: a skill, or a block in its instruction file (<harness>, or all the project uses)"
+        : "remove what `ctxmedic install` added (<harness> or all)",
+    )
+    .option("--lang <lang>", "interface language (only en for now)")
+    .option("--dry-run", "show what would change without writing")
+    .option("--force", "allow changes to files with uncommitted git edits")
+    .action(async (id: string, o: { lang?: string; dryRun?: boolean; force?: boolean }) => {
+      const root = path.resolve(".");
+      const m = messages(resolveLang(o.lang) as Lang).cli.install;
+      // install all: only the harnesses the project uses, not a new file for every tool; uninstall all: wherever it is.
+      const picked = id === "all" ? (mode === "install" ? inUse(root, harnesses) : harnesses) : [harnessById(id) ?? fail(new FixRefusedError(m.unknownHarness(id, harnesses.map((x) => x.id).join(", "))))];
+      const changes = installTargets(root, picked).flatMap((t) => {
+        const op = targetOp(root, t, m, mode);
+        return op ? [{ t, op }] : [];
+      });
+      if (!picked.length) fail(new FixRefusedError(m.noneInUse));
+      if (!changes.length) return console.log(m.nothing(mode));
+      await applyFix({ title: m.title(mode), ops: changes.map((c) => c.op) }, { root, dryRun: o.dryRun, force: o.force, global: false }).catch(fail);
+      for (const { t } of changes) console.log(`${o.dryRun ? pc.yellow("dry-run") : pc.green("✔")} ${m.done(mode, t.file, t.harness)}`);
+    });
 
 program
   .command("capabilities")

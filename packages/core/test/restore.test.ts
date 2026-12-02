@@ -91,4 +91,19 @@ describe("restore", () => {
     fs.writeFileSync(file, JSON.stringify(m));
     await expect(restoreBackup("latest", { root, force: true })).rejects.toThrow(/invalid backup entry/);
   });
+
+  it("removes a file and its emptied folder, and restore brings both back (#79)", async () => {
+    const skill = path.join(root, ".claude/skills/x/SKILL.md");
+    fs.mkdirSync(path.dirname(skill), { recursive: true });
+    fs.writeFileSync(skill, "skill");
+    const before = state(root);
+    await applyFix({ title: "remove", ops: [{ kind: "remove", path: skill }] }, { root });
+    expect(fs.existsSync(path.dirname(skill))).toBe(false);
+    fs.mkdirSync(path.dirname(skill), { recursive: true });
+    fs.writeFileSync(skill, "new");
+    await expect(restoreBackup("latest", { root })).rejects.toThrow("changed after the fix");
+    fs.rmSync(path.dirname(skill), { recursive: true });
+    await restoreBackup("latest", { root });
+    expect(state(root)).toEqual(before);
+  });
 });

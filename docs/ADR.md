@@ -986,3 +986,29 @@ changed AI config files.
   and `ctxmedic restore`. It never overwrites: an existing file is reported
   and left alone. The test inits every harness into an empty git repo and
   expects a score of 100 with no findings.
+
+## ADR-054 `ctxmedic install`: a skill or a marked block, and a `remove` fix op
+#79 lets an agent run a checkup when the user asks for one.
+
+- **A skill where the harness has skills, a block elsewhere.** For Claude Code,
+  `install` writes `.claude/skills/ctxmedic/SKILL.md`: a procedure skill
+  (checkup, report, explain, treat with a dry run first, verify, failures) whose
+  description triggers on requests to check or clean up the AI setup. Harnesses
+  without skills get a short block between `<!-- ctxmedic:start -->` and
+  `<!-- ctxmedic:end -->` at the end of their main instruction file. Both texts
+  live in the message catalog (`cli.install`) and pass every rule: the test
+  checks a score of 100 after install.
+- **Idempotent, and shared files stay shared.** Re-install replaces the block in
+  place and writes nothing when it is unchanged. Writes go to the real file
+  behind a symlink, and harnesses that share a file (AGENTS.md for Codex and
+  OpenCode, or a symlinked copy) get one block.
+- **`install all` covers the harnesses in use,** those with a project
+  instruction file. Writing a new file for every supported tool created files
+  nobody reads, and identical ones at that (WARN_DUPLICATE_RULES). `uninstall
+  all` looks everywhere.
+- **Through `applyFix`, with a new `remove` op.** Uninstall deletes the skill,
+  and a file that held only the block, so `FixOp` gained `remove` and
+  `FixAfter` gained `absent`. `applyFix` also removes the emptied folder, and
+  `restore` brings both back and refuses when the file reappeared since. The
+  git-dirty check applies as for every fix: an uncommitted install needs a
+  commit, `--force` or `ctxmedic restore latest` to undo.

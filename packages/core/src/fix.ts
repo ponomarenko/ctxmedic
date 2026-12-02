@@ -41,12 +41,12 @@ export async function applyFix(planIn: FixPlan, opts: FixOptions): Promise<FixRe
     if (dirty.length) throw new FixRefusedError(`uncommitted changes in ${dirty.join(", ")}; commit them or use --force`);
   }
   const backupDir = path.join(backupsDir(root), stamp());
-  const describe = plan.ops.map((o) => (o.kind === "write" ? `write ${o.path}` : `symlink ${o.path} -> ${o.target}`));
+  const describe = plan.ops.map((o) => (o.kind === "symlink" ? `symlink ${o.path} -> ${o.target}` : `${o.kind} ${o.path}`));
   if (opts.dryRun) return { backupDir, applied: describe, dryRun: true };
 
   // The last op on a path decides what the fix leaves there.
   const after = new Map<string, FixAfter>(
-    plan.ops.map((o) => [path.resolve(o.path), o.kind === "write" ? { kind: "write", sha256: sha256(o.content) } : { kind: "symlink", target: o.target }]),
+    plan.ops.map((o) => [path.resolve(o.path), o.kind === "write" ? { kind: "write", sha256: sha256(o.content) } : o.kind === "symlink" ? { kind: "symlink", target: o.target } : { kind: "absent" }]),
   );
   const manifest: BackupManifest = { title: plan.title, createdAt: new Date().toISOString(), entries: [] };
   await fs.mkdir(backupDir, { recursive: true });
@@ -70,6 +70,11 @@ export async function applyFix(planIn: FixPlan, opts: FixOptions): Promise<FixRe
   await fs.writeFile(path.join(backupDir, "manifest.json"), JSON.stringify(manifest, null, 2));
 
   for (const op of plan.ops) {
+    if (op.kind === "remove") {
+      await fs.rm(op.path, { force: true });
+      await fs.rmdir(path.dirname(op.path)).catch(() => {}); // only when empty; restore re-creates it
+      continue;
+    }
     await fs.mkdir(path.dirname(op.path), { recursive: true });
     // Unlink first so we never write through an existing symlink into its target.
     await fs.rm(op.path, { force: true });
@@ -102,6 +107,7 @@ const readManifest = async (root: string, id: string) =>
 /** true when the path still holds exactly what the fix left there. */
 async function unchanged(p: string, after: FixAfter): Promise<boolean> {
   const st = await fs.lstat(p).catch(() => null);
+  if (after.kind === "absent") return !st;
   if (!st) return false;
   if (after.kind === "symlink") return st.isSymbolicLink() && (await fs.readlink(p)) === after.target;
   return st.isFile() && sha256(await fs.readFile(p)) === after.sha256;

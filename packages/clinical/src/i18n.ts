@@ -79,6 +79,17 @@ export interface Messages {
       noSkills: (harness: string, ids: string) => string;
       badSkillName: (name: string) => string;
     };
+    install: {
+      /** SKILL.md that lets an agent run a checkup on request (#79, ADR-054). */
+      skill: string;
+      /** Block appended to the instruction file of a harness without skills. */
+      block: string;
+      title: (mode: "install" | "uninstall") => string;
+      done: (mode: "install" | "uninstall", file: string, harness: string) => string;
+      nothing: (mode: "install" | "uninstall") => string;
+      unknownHarness: (id: string, ids: string) => string;
+      noneInUse: string;
+    };
     restoreHint: string;
     restored: (id: string) => string;
     noAutoFix: string;
@@ -519,6 +530,37 @@ description: <What this skill does.> Use when <the request or situation that sho
       unknownHarness: (id, ids) => `unknown harness "${id}"; one of: ${ids}`,
       noSkills: (harness, ids) => `${harness} has no project skills; --skill works with: ${ids}`,
       badSkillName: (name) => `"${name}" is not a skill name: use lowercase letters, digits and hyphens (at most 64)`,
+    },
+    install: {
+      skill: `---
+name: ctxmedic
+description: Checks the health and token cost of this project's AI coding setup with ctxmedic. Use when the user asks to check, lint, diagnose or clean up instruction files (CLAUDE.md, AGENTS.md), rules, skills or MCP servers, or asks why agent sessions cost so much.
+---
+
+# ctxmedic
+
+## Steps
+
+1. Run \`npx ctxmedic checkup --no-global --json\` and read \`diagnoses\`: each has a severity, a message, the files it names and a prescription (\`rx\`).
+2. Report the findings to the user, most severe first, with the file each one names.
+3. For a finding the user asks about, run \`npx ctxmedic explain <RULE_ID>\`.
+4. To fix, run \`npx ctxmedic treat --all --dry-run\` and show what would change. Apply it with \`npx ctxmedic treat --all -y\` only when the user agrees.
+5. Verify: run the checkup again and check that the Health Score went up and the fixed findings are gone.
+
+## If a step fails
+
+- Exit code 1 from checkup is not a failure: it means there are 🔴 findings. Exit code 2 means ctxmedic could not run; show the user its error message.
+- If treat refuses because of uncommitted changes, ask the user to commit first instead of passing \`--force\`.
+- If npx cannot find ctxmedic, ask the user to install it (\`npm i -D ctxmedic\`).
+`,
+      block: `## AI config health
+
+When asked to check, lint or diagnose this project's AI coding setup (instruction files, rules, skills, MCP servers) or its token cost, run \`npx ctxmedic checkup --no-global\` and report the findings, most severe first. \`npx ctxmedic explain <RULE_ID>\` explains a finding. \`npx ctxmedic treat --all --dry-run\` previews the automatic fixes; apply them only when the user agrees.`,
+      title: (mode) => `ctxmedic ${mode}`,
+      done: (mode, file, harness) => `${mode === "install" ? "installed in" : "removed from"} ${file} (${harness})`,
+      nothing: (mode) => (mode === "install" ? "already installed, nothing to change" : "not installed, nothing to remove"),
+      unknownHarness: (id, ids) => `unknown harness "${id}"; one of: all, ${ids}`,
+      noneInUse: "no harness's instruction file found here; name one: ctxmedic install claude-code (or run ctxmedic init first)",
     },
     restoreHint: "Undo a fix: ctxmedic restore <backup> (or latest)",
     restored: (id) => `Restored backup ${id}`,

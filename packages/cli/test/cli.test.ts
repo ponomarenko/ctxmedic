@@ -124,6 +124,57 @@ describe("cli", () => {
     expect(init(root, "claude-code", "--skill", "../x").status).toBe(2);
   }, 60_000);
 
+  it("install adds a skill or a block, re-install changes nothing, uninstall undoes it byte for byte (#79)", () => {
+    const cli = (root: string, ...args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, CTXMEDIC_HOME: home, NO_COLOR: "1" } });
+    const files = (root: string) => Object.fromEntries(snapshot(root).filter((f) => !f.startsWith(".ctxmedic") && !f.startsWith(".git") && fs.lstatSync(path.join(root, f)).isFile()).map((f) => [f, fs.readFileSync(path.join(root, f), "utf8")]));
+    const health = (root: string) => {
+      const r = ClinicalReport.parse(JSON.parse(run(["checkup", ".", "--json"], root).stdout));
+      return { score: r.healthScore, findings: r.diagnoses.map((d) => d.finding.ruleId) };
+    };
+    // Claude Code has skills; Cursor gets a block in .cursorrules, after the user's own rules.
+    const root = project({ "CLAUDE.md": "# Project\n\nUse tabs.\n", ".cursorrules": "Prefer small pull requests.\n" });
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    // Changes to uncommitted files are refused without --force, as for every fix.
+    expect(cli(root, "install", "cursor").status).toBe(2);
+    const commit = () => {
+      execFileSync("git", ["add", "-A"], { cwd: root });
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], { cwd: root });
+    };
+    commit();
+    const before = files(root);
+    for (const id of ["claude-code", "cursor"]) expect(cli(root, "install", id).status, id).toBe(0);
+    const skill = fs.readFileSync(path.join(root, ".claude/skills/ctxmedic/SKILL.md"), "utf8");
+    expect(skill).toMatch(/^---\nname: ctxmedic\n/);
+    const cursor = fs.readFileSync(path.join(root, ".cursorrules"), "utf8");
+    expect(cursor).toMatch(/^Prefer small pull requests\.\n\n<!-- ctxmedic:start -->\n[\s\S]*ctxmedic checkup[\s\S]*<!-- ctxmedic:end -->\n$/);
+    expect(health(root)).toEqual({ score: 100, findings: [] });
+    const installed = files(root);
+    for (const id of ["claude-code", "cursor", "all"]) expect(cli(root, "install", id).stdout, id).toContain("already installed");
+    expect(files(root)).toEqual(installed);
+    expect(cli(root, "uninstall", "all").status).toBe(2); // uncommitted again: --force, or commit first
+    commit();
+    expect(cli(root, "uninstall", "all").status).toBe(0);
+    expect(files(root)).toEqual(before);
+    expect(fs.existsSync(path.join(root, ".claude/skills"))).toBe(true);
+    expect(fs.existsSync(path.join(root, ".claude/skills/ctxmedic"))).toBe(false);
+    expect(cli(root, "uninstall", "cursor").stdout).toContain("not installed");
+
+    // install all: only the harnesses in use, once per shared file; a file that held only the block goes on uninstall.
+    const shared = project({ "AGENTS.md": "# Project\n" });
+    fs.symlinkSync("AGENTS.md", path.join(shared, ".windsurfrules"));
+    const all = cli(shared, "install", "all");
+    expect(all.status).toBe(0);
+    expect(all.stdout.match(/installed in/g)).toHaveLength(1);
+    expect(fs.lstatSync(path.join(shared, ".windsurfrules")).isSymbolicLink()).toBe(true);
+    expect(fs.existsSync(path.join(shared, ".cursorrules"))).toBe(false);
+    const fresh = project({});
+    expect(cli(fresh, "install", "all").status).toBe(2);
+    expect(cli(fresh, "install", "cline").status).toBe(0);
+    expect(cli(fresh, "uninstall", "cline").status).toBe(0);
+    expect(fs.existsSync(path.join(fresh, ".clinerules"))).toBe(false);
+    expect(cli(fresh, "install", "nope").status).toBe(2);
+  }, 60_000);
+
   it("treat --all --dry-run -y leaves files unchanged", () => {
     const root = project({ ".cursorrules": "Use TypeScript strict mode everywhere." });
     fs.mkdirSync(path.join(root, "dist"));

@@ -51,6 +51,8 @@ export type RuleId = BuiltinRuleId | `${string}/${string}`;
 export const FixOp = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("write"), path: z.string(), content: z.string() }),
   z.object({ kind: z.literal("symlink"), path: z.string(), target: z.string() }),
+  /** Deletes a file (`ctxmedic uninstall`); its folder goes too when that leaves it empty. */
+  z.object({ kind: z.literal("remove"), path: z.string() }),
 ]);
 export type FixOp = z.infer<typeof FixOp>;
 
@@ -61,6 +63,7 @@ export type FixPlan = z.infer<typeof FixPlan>;
 export const FixAfter = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("write"), sha256: z.string() }),
   z.object({ kind: z.literal("symlink"), target: z.string() }),
+  z.object({ kind: z.literal("absent") }),
 ]);
 export type FixAfter = z.infer<typeof FixAfter>;
 
