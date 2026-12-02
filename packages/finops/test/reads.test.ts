@@ -65,6 +65,12 @@ describe("FIN_REPEATED_READ", () => {
     expect(finding).toMatchObject({ ruleId: "FIN_REPEATED_READ", files: ["src/api.ts"], data: { repeats: 1, files: 1, sessions: 1, worstFile: "src/api.ts" } });
     expect(finding!.monthlySavingsUsd).toBeGreaterThan(0);
     expect(repeatedRead.check({ sessions: [s], days: 30, files: [], root: "/repo" }, { minRepeats: 2 })).toEqual([]);
+
+    // The same repeat costs more when the session writes the cache at the 1-hour rate (ADR-046).
+    const m = s.models["claude-sonnet-5-5"]!;
+    const hour = { ...s, models: { "claude-sonnet-5-5": { ...m, cacheWrite: 1000 } }, cacheWrite1h: 1000 };
+    const usd = (x: typeof s) => repeatedRead.check({ sessions: [x], days: 1, files: [], root: "/repo" }, { minRepeats: 1 })[0]!.monthlySavingsUsd ?? 0;
+    expect(usd(hour)).toBeGreaterThan(usd(s));
   });
 
   it("Codex: shell reads and apply_patch, same result", async () => {

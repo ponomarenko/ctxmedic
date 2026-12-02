@@ -788,8 +788,25 @@ to `SessionStats.largeReads`; the parse cache moves to version 10.
   `SessionStats.cacheWrite1h`. The write rate is then weighted by the
   session's 1-hour share. OpenAI has no separate write charge (`cacheWrite` =
   input). The other detectors still use the 5-minute rate; moving them to
-  `carriedCost` is a follow-up.
+  `carriedCost` is a follow-up (done in ADR-046).
 - **The saving is the part above `keepTokens`** (default 1,000), as in
   `FIN_LARGE_OUTPUT`. It is an upper bound, because some large reads are
   needed.
 - **One finding for all sessions**, listing the 5 costliest files.
+
+## ADR-046 All carried-cost detectors price cache writes by the session's 1-hour share
+Closes the follow-up in ADR-045. `FIN_REPEATED_READ`, `FIN_REPEATED_COMMAND`,
+`FIN_REPEATED_FETCH`, `FIN_COMPACTION_REREAD`, `FIN_LARGE_OUTPUT` and
+`FIN_REPEATED_SKILL` now price the cache write like `FIN_LARGE_READ`: the
+write rate is weighted by the session's 1-hour share (`share1hOf` in
+`pricing.ts`: `cacheWrite1h` over the sum of `models[].cacheWrite`).
+
+- **No parse-cache change.** Most trackers keep only `carriedTokens`
+  (token-steps), not each copy's steps. The formula is linear, so
+  `cachedCost(tokens, carriedTokens, price, share1h)` is exact with what is
+  already stored; `carriedCost(tokens, steps, …)` now delegates to it. The
+  cache version stays at 10.
+- **Codex and old sessions** have no `cacheWrite1h`, so their share is 0 and
+  their numbers do not change.
+- `FIN_UNUSED_SKILL` (cache reads only) and `FIN_COSTLY_SKILL` (`costOf`, which
+  already splits the tiers) are unchanged.

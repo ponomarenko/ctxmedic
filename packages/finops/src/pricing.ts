@@ -59,8 +59,19 @@ export function lighterModel(model: string): string | undefined {
  * every later step (ADR-045). `share1h` is the part of the session's cache writes at the 1-hour rate (2× input).
  */
 export function carriedCost(tokens: number, steps: number, p: Price, share1h = 0): number {
+  return cachedCost(tokens, tokens * steps, p, share1h);
+}
+
+/** `carriedCost` for trackers that keep only the token-steps (`carriedTokens`), not each copy's steps. */
+export function cachedCost(tokens: number, carriedTokens: number, p: Price, share1h = 0): number {
   const write = share1h * p.input * 2 + (1 - share1h) * p.cacheWrite;
-  return (tokens * write + tokens * steps * p.cacheRead) / 1e6;
+  return (tokens * write + carriedTokens * p.cacheRead) / 1e6;
+}
+
+/** The part of a session's cache writes billed at the 1-hour rate. */
+export function share1hOf(s: { models: Record<string, { cacheWrite: number }>; cacheWrite1h?: number }): number {
+  const written = Object.values(s.models).reduce((n, m) => n + m.cacheWrite, 0);
+  return written ? Math.min(1, (s.cacheWrite1h ?? 0) / written) : 0;
 }
 
 export interface TokenUse {

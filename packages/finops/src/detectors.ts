@@ -1,6 +1,6 @@
 import path from "node:path";
 import { countTokens, finopsMeta, mcpServers, parseFrontmatter, type FinId, type FinOptionsOf, type Finding, type RuleMeta, type ScannedFile } from "@ctxmedic/core";
-import { carriedCost, costOf, lighterModel, priceOf } from "./pricing.js";
+import { cachedCost, carriedCost, costOf, lighterModel, priceOf, share1hOf } from "./pricing.js";
 import type { SessionStats } from "./parsers.js";
 import { skillName } from "./skills.js";
 
@@ -167,12 +167,13 @@ export const repeatedRead = detector("FIN_REPEATED_READ", ({ sessions, days, roo
     if (!reads.length) continue;
     affected++;
     const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    const share1h = share1hOf(s);
     for (const r of reads) {
       repeats += r.repeats;
       wasted += r.wastedTokens;
       carried += r.carriedTokens;
       // A repeated result is written to the cache once, then read back on every later step.
-      usd += (r.wastedTokens * p.cacheWrite + r.carriedTokens * p.cacheRead) / 1e6;
+      usd += cachedCost(r.wastedTokens, r.carriedTokens, p, share1h);
       const f = byFile.get(r.path) ?? { repeats: 0, wasted: 0, carried: 0 };
       f.repeats += r.repeats;
       f.wasted += r.wastedTokens;
@@ -200,6 +201,7 @@ export const repeatedCommand = detector("FIN_REPEATED_COMMAND", ({ sessions, day
   const byCmd = new Map<string, { streak: number; runs: number; repeats: number; wasted: number; carried: number; sessions: number; usd: number }>();
   for (const s of sessions) {
     const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    const share1h = share1hOf(s);
     for (const c of s.commands ?? []) {
       if (c.streak < minRuns) continue; // a re-run or two after looking elsewhere is normal; a streak is not
       const e = byCmd.get(c.command) ?? { streak: 0, runs: 0, repeats: 0, wasted: 0, carried: 0, sessions: 0, usd: 0 };
@@ -209,7 +211,7 @@ export const repeatedCommand = detector("FIN_REPEATED_COMMAND", ({ sessions, day
       e.wasted += c.wastedTokens;
       e.carried += c.carriedTokens;
       e.sessions++;
-      e.usd += (c.wastedTokens * p.cacheWrite + c.carriedTokens * p.cacheRead) / 1e6;
+      e.usd += cachedCost(c.wastedTokens, c.carriedTokens, p, share1h);
       byCmd.set(c.command, e);
     }
   }
@@ -241,11 +243,12 @@ export const repeatedFetch = detector("FIN_REPEATED_FETCH", ({ sessions, days },
     if (!fetches.length) continue;
     affected++;
     const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    const share1h = share1hOf(s);
     for (const f of fetches) {
       repeats += f.repeats;
       wasted += f.wastedTokens;
       carried += f.carriedTokens;
-      usd += (f.wastedTokens * p.cacheWrite + f.carriedTokens * p.cacheRead) / 1e6;
+      usd += cachedCost(f.wastedTokens, f.carriedTokens, p, share1h);
       const u = byUrl.get(f.url) ?? { repeats: 0, wasted: 0 };
       u.repeats += f.repeats;
       u.wasted += f.wastedTokens;
@@ -281,12 +284,13 @@ export const compactionReread = detector("FIN_COMPACTION_REREAD", ({ sessions, d
     affected++;
     compactions += s.compactions;
     const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    const share1h = share1hOf(s);
     for (const r of lost) {
       rereads += r.rereads;
       tokens += r.tokens;
       carried += r.carriedTokens;
       // Priced like a repeated read (ADR-037): one cache write, then a cache read on every step until it leaves.
-      usd += (r.tokens * p.cacheWrite + r.carriedTokens * p.cacheRead) / 1e6;
+      usd += cachedCost(r.tokens, r.carriedTokens, p, share1h);
       const f = byFile.get(r.path) ?? { rereads: 0, tokens: 0 };
       f.rereads += r.rereads;
       f.tokens += r.tokens;
@@ -313,6 +317,7 @@ export const largeOutput = detector("FIN_LARGE_OUTPUT", ({ sessions, days }, { m
   const byFamily = new Map<string, { results: number; tokens: number; excess: number; carried: number; max: number; command: string; sessions: number; usd: number }>();
   for (const s of sessions) {
     const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    const share1h = share1hOf(s);
     for (const o of s.outputs ?? []) {
       // sessions parsed before #72 have none
       const large = o.outputs.filter((x) => x.tokens >= minTokens);
@@ -325,7 +330,7 @@ export const largeOutput = detector("FIN_LARGE_OUTPUT", ({ sessions, days }, { m
         e.tokens += x.tokens;
         e.excess += excess;
         e.carried += excess * x.steps;
-        e.usd += (excess * p.cacheWrite + excess * x.steps * p.cacheRead) / 1e6;
+        e.usd += carriedCost(excess, x.steps, p, share1h);
       }
       if (large[0]!.tokens > e.max) (e.max = large[0]!.tokens), (e.command = o.command);
       e.sessions++;
@@ -360,8 +365,7 @@ export const largeRead = detector("FIN_LARGE_READ", ({ sessions, days, root }, {
     if (!large.length) continue;
     affected++;
     const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
-    const written = Object.values(s.models).reduce((n, m) => n + m.cacheWrite, 0);
-    const share1h = written ? Math.min(1, (s.cacheWrite1h ?? 0) / written) : 0;
+    const share1h = share1hOf(s);
     for (const r of large) {
       // What a narrower read saves: the tokens above `keepTokens`, written once and read back while they stay.
       const x = r.tokens - keepTokens;
@@ -406,12 +410,13 @@ export const repeatedSkill = detector("FIN_REPEATED_SKILL", ({ sessions, days },
     if (!hit.length) continue;
     affected++;
     const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    const share1h = share1hOf(s);
     for (const k of hit) {
       repeats += k.repeats;
       wasted += k.wastedTokens;
       carried += k.carriedTokens;
       // Like a repeated read: the body is written to the cache again, then read back on every later step.
-      usd += (k.wastedTokens * p.cacheWrite + k.carriedTokens * p.cacheRead) / 1e6;
+      usd += cachedCost(k.wastedTokens, k.carriedTokens, p, share1h);
       const b = bySkill.get(k.name) ?? { repeats: 0, wasted: 0 };
       b.repeats += k.repeats;
       b.wasted += k.wastedTokens;
