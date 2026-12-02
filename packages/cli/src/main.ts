@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as p from "@clack/prompts";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import pc from "picocolors";
 import {
   aiTimeoutMs,
@@ -73,11 +73,14 @@ const program = new Command()
 common(program.command("checkup [path]").description("examine AI configs and session logs, print clinical cards"))
   .option("--json", "print the full report as JSON")
   .option("--tokens", "show where the tokens of each instruction file go, by section type")
-  .action(async (dir: string | undefined, o: Common & { tokens?: boolean }) => {
+  .addOption(new Option("--fail-on <level>", "exit 1 when there are findings at this level or above").choices(["critical", "warning", "info"]).default("critical"))
+  .action(async (dir: string | undefined, o: Common & { tokens?: boolean; failOn: "critical" | "warning" | "info" }) => {
     const r = await checkup(ctx(dir, o)).catch(fail);
     console.log(o.json ? JSON.stringify(r, null, 2) : o.tokens ? `${render.header(r)}\n${render.tokenBudget(r.patient.tokenBudget, r.lang)}\n` : render.report(r));
-    // Non-zero exit on critical findings so CI can gate on it.
-    if (r.counts.resuscitation > 0) process.exitCode = 1;
+    // Exit 1 on findings at --fail-on or above, so CI and git hooks can gate on it; 2 is an error.
+    const { resuscitation, therapy, preventive } = r.counts;
+    const failing = { critical: resuscitation, warning: resuscitation + therapy, info: resuscitation + therapy + preventive }[o.failOn];
+    if (failing > 0) process.exitCode = 1;
   });
 
 common(program.command("treat [rx]").description("apply a prescription (e.g. RX-01), or --all auto-fixes"))

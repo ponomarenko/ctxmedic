@@ -79,6 +79,19 @@ describe("cli", () => {
     expect(r.stdout).not.toContain(key);
   });
 
+  it("--fail-on sets which findings exit 1, for git hooks (#86)", () => {
+    // The same rules in three harness files: 🟡 duplicates only.
+    const rules = "# Project\n\n- Use TypeScript strict mode.\n- Run `pnpm test` before every push.\n- Keep functions under 40 lines.\n";
+    const root = project({ "CLAUDE.md": rules, "AGENTS.md": rules, ".cursorrules": rules });
+    const counts = ClinicalReport.parse(JSON.parse(run(["checkup", ".", "--json"], root).stdout)).counts;
+    expect(counts.resuscitation).toBe(0);
+    expect(counts.therapy).toBeGreaterThan(0);
+    expect(run(["checkup", "."], root).status).toBe(0); // critical is the default
+    expect(run(["checkup", ".", "--fail-on", "warning"], root).status).toBe(1);
+    expect(run(["checkup", ".", "--fail-on", "info"], root).status).toBe(1);
+    expect(run(["checkup", ".", "--fail-on", "bogus"], root).status).not.toBe(0);
+  });
+
   it("treat --all --dry-run -y leaves files unchanged", () => {
     const root = project({ ".cursorrules": "Use TypeScript strict mode everywhere." });
     fs.mkdirSync(path.join(root, "dist"));

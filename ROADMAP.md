@@ -82,7 +82,7 @@ stays a read-only diagnosis; prescriptions name the runtime fix.
 - [x] Security settings (secret masking, write limits) cannot be weakened by a checked-in config; the report names environment overrides (#83)
 - [x] Status line: Health Score and session cost in the agent's status line (#84)
 - [ ] Terminal trend view of history: score and cost sparklines (#85)
-- [ ] Pre-commit hook recipe (#86)
+- [x] Pre-commit hook recipe (#86)
 - [ ] Documented programmatic API (`checkup`, `examine`) in the published package (#87)
 
 ## Team Edition (commercial)

@@ -950,3 +950,19 @@ checkable.
 - **Plugins are outside the check.** Their code is loaded at run time from
   `node_modules`, so they stay opt-in (`--plugins`), and the capability says
   that they can reach the network.
+
+## ADR-052 Pre-commit hooks: `--fail-on`, and no changed-files mode
+#86 asks for git hook recipes (`docs/pre-commit.md`) that gate commits on
+changed AI config files.
+
+- **`checkup --fail-on critical|warning|info`.** Exit 1 used to mean 🔴 only.
+  A hook may want to block 🟡 too, so the threshold is an option; the default
+  stays `critical`, so CI gates and the GitHub Action keep their behavior.
+  Exit 2 still means ctxmedic could not run.
+- **The hook checks the whole project, only when a config file is staged.**
+  Duplicates, the startup budget and broken links compare files with each
+  other, so checking the staged files alone would miss them. A checkup with
+  `--no-global --no-finops` takes about a quarter of a second, so a
+  changed-files mode would save nothing worth its code. The recipes filter on
+  the staged file names (grep, lefthook `glob`, pre-commit `files`) and pass
+  no file names to ctxmedic.

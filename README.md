@@ -47,7 +47,7 @@ npx ctxmedic checkup
 
 | Command | What it does |
 |---|---|
-| `ctxmedic checkup [path]` | Full examination. `--json` for machines, exit code 1 on 🔴 findings (CI gate). `--tokens` shows where each instruction file's tokens go (rules, examples, tables, prose, decoration) and what can be trimmed. |
+| `ctxmedic checkup [path]` | Full examination. `--json` for machines. Exits 1 on 🔴 findings (CI gate), or at the level `--fail-on critical|warning|info` sets, and 2 when it cannot run. `--tokens` shows where each instruction file's tokens go (rules, examples, tables, prose, decoration) and what can be trimmed. |
 | `ctxmedic treat RX-01` | Apply one prescription. `--all`, `--dry-run`, `--force`, `-y`. |
 | `ctxmedic restore [backup\|latest]` | Undo a fix from `.ctxmedic/backups`. No argument lists backups. `--dry-run`, `--force`. |
 | `ctxmedic savings` | FinOps only: spend, run rate, cache hit ratio, savings. |
@@ -83,7 +83,8 @@ It scans nothing. It reads `~/.ctxmedic/history.json` and the session-log cache,
 
 Gate pull requests on the health of your AI configs. The action runs
 `ctxmedic checkup --no-global --no-finops`, writes the cards to the job summary,
-annotates the files, and fails the job on 🔴 findings.
+annotates the files, and fails the job on 🔴 findings. To check before each commit
+instead, see the [pre-commit hook recipes](docs/pre-commit.md) for husky, lefthook and pre-commit.
 
 ```yaml
 # .github/workflows/ctxmedic.yml
