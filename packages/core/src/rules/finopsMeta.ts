@@ -15,6 +15,7 @@ export const OVERKILL_MIN_SESSIONS = 3;
 export const REPEATED_READ_MIN = 1;
 export const REPEATED_COMMAND_MIN = 3;
 export const REPEATED_COMMAND_MAX_FINDINGS = 5;
+export const REPEATED_FETCH_MIN = 1;
 export const COMPACTION_REREAD_MIN = 1;
 export const LARGE_OUTPUT_MIN = 5_000;
 export const LARGE_OUTPUT_KEEP = 1_000;
@@ -35,6 +36,7 @@ export const FinOptions = {
     .refine((o) => o.targetHitRatio >= o.minHitRatio, { message: "targetHitRatio must be at least minHitRatio" }),
   FIN_REPEATED_READ: z.object({ minRepeats: posInt(REPEATED_READ_MIN) }),
   FIN_REPEATED_COMMAND: z.object({ minRuns: z.number().int().min(2).default(REPEATED_COMMAND_MIN), maxFindings: posInt(REPEATED_COMMAND_MAX_FINDINGS) }),
+  FIN_REPEATED_FETCH: z.object({ minRepeats: posInt(REPEATED_FETCH_MIN) }),
   FIN_COMPACTION_REREAD: z.object({ minRereads: posInt(COMPACTION_REREAD_MIN) }),
   FIN_LARGE_OUTPUT: z
     .object({ minTokens: z.number().int().min(1_000).default(LARGE_OUTPUT_MIN), keepTokens: z.number().int().min(0).default(LARGE_OUTPUT_KEEP) })
@@ -65,6 +67,7 @@ export const finopsMeta = {
   FIN_CACHE_MISS: meta("FIN_CACHE_MISS", "Keep the prompt cache warm"),
   FIN_REPEATED_READ: meta("FIN_REPEATED_READ", "Do not read the same unchanged file twice in one session"),
   FIN_REPEATED_COMMAND: meta("FIN_REPEATED_COMMAND", "Do not re-run a command when nothing changed since its last run"),
+  FIN_REPEATED_FETCH: meta("FIN_REPEATED_FETCH", "Do not fetch the same URL twice in one session"),
   FIN_COMPACTION_REREAD: meta("FIN_COMPACTION_REREAD", "Keep what compaction loses: files read again after it"),
   FIN_LARGE_OUTPUT: meta("FIN_LARGE_OUTPUT", "Trim long command output before it enters context"),
   FIN_REPEATED_SKILL: meta("FIN_REPEATED_SKILL", "Do not load the same skill twice in one session"),

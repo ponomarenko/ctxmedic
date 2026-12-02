@@ -4,6 +4,7 @@ import readline from "node:readline";
 import { countTokens } from "@ctxmedic/core";
 import { costOf } from "./pricing.js";
 import { CommandTracker, type CommandRuns } from "./commands.js";
+import { FetchTracker, type UrlFetches } from "./fetches.js";
 import { OutputTracker, type LargeOutputs } from "./outputs.js";
 import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads, type LostReads } from "./reads.js";
 import { SkillTracker, type SkillUse } from "./skills.js";
@@ -40,6 +41,8 @@ export interface SessionStats {
   commands: CommandRuns[];
   /** Large shell outputs per command family (FIN_LARGE_OUTPUT); sizes only. */
   outputs: LargeOutputs[];
+  /** URLs fetched again in one session (FIN_REPEATED_FETCH); aggregates only, no page content. */
+  fetches: UrlFetches[];
   /** Skill loads and cost windows (FIN_*_SKILL, ADR-043); aggregates only. */
   skills: SkillUse[];
   /** Working directory the session ran in, from the log. */
@@ -59,7 +62,7 @@ const userText = (content: unknown): string =>
   typeof content === "string" ? content : Array.isArray(content) ? content.map((c: any) => (c?.type === "text" ? String(c.text ?? "") : "")).join("") : "";
 
 function blank(file: string, harness: SessionStats["harness"]): SessionStats {
-  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], commands: [], outputs: [], skills: [] };
+  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], commands: [], outputs: [], fetches: [], skills: [] };
 }
 
 function addStep(s: SessionStats, model: string, u: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number }) {
@@ -117,6 +120,7 @@ export async function parseClaude(file: string): Promise<SessionStats> {
   const reads = new ReadTracker();
   const cmds = new CommandTracker();
   const outs = new OutputTracker();
+  const fetches = new FetchTracker();
   const skills = new SkillTracker();
   let slash: { name: string; step: number } | undefined;
   let slashes = 0;
@@ -124,7 +128,7 @@ export async function parseClaude(file: string): Promise<SessionStats> {
     stamp(s, l.timestamp);
     if (typeof l.cwd === "string") s.cwd ??= l.cwd;
     if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary)
-      s.compactions++, reads.compacted(steps.size), outs.compacted(steps.size), skills.compacted(steps.size);
+      s.compactions++, reads.compacted(steps.size), outs.compacted(steps.size), fetches.compacted(steps.size), skills.compacted(steps.size);
     if (l.type === "user" && !l.isCompactSummary) {
       const content = l.message?.content;
       const text = userText(content);
@@ -153,6 +157,7 @@ export async function parseClaude(file: string): Promise<SessionStats> {
           reads.result(c.tool_use_id, text, steps.size, c.is_error === true);
           cmds.result(c.tool_use_id, text, steps.size);
           outs.result(c.tool_use_id, text, steps.size);
+          fetches.result(c.tool_use_id, text, steps.size, c.is_error === true);
         }
     // The request shape lists the tool definitions sent with every request.
     if (l.type === "api-request-shape" && Array.isArray(l.shape?.tools)) {
@@ -185,11 +190,13 @@ export async function parseClaude(file: string): Promise<SessionStats> {
         if (typeof edited === "string" && SKILL_FILE.test(edited)) skills.changed(edited);
       }
       else if (c.name === "Bash" && typeof input.command === "string") cmds.call(c.id, input.command), outs.call(c.id, input.command);
+      else if (c.name === "WebFetch" && typeof input.url === "string") fetches.call(c.id, input.url);
     }
   }
   ({ reads: s.reads, rereads: s.rereads } = reads.finish(steps.size));
   s.commands = cmds.finish(steps.size);
   s.outputs = outs.finish(steps.size);
+  s.fetches = fetches.finish(steps.size);
   const costs: number[] = [];
   for (const { model, usage: u } of steps.values()) {
     const usage = {
@@ -214,6 +221,7 @@ export async function parseCodex(file: string): Promise<SessionStats> {
   const reads = new ReadTracker();
   const cmds = new CommandTracker();
   const outs = new OutputTracker();
+  const fetches = new FetchTracker();
   const skills = new SkillTracker();
   const costs: number[] = [];
   for await (const l of lines(file)) {
@@ -223,8 +231,13 @@ export async function parseCodex(file: string): Promise<SessionStats> {
     // Each user turn starts with a turn_context line: it ends the open skill windows.
     if (l.type === "turn_context") skills.prompt(s.steps);
     if (l.type === "response_item") codexTools(reads, cmds, outs, skills, p, s.steps);
+    // Codex logs which page web search opened, not what it returned: fetches are counted, their tokens are not.
+    if (l.type === "response_item" && p.type === "web_search_call" && p.action?.type === "open_page" && typeof p.action.url === "string") {
+      const id = `web-${s.steps}-${p.id ?? ""}`;
+      fetches.call(id, p.action.url), fetches.result(id, "", s.steps, p.status === "failed");
+    }
     if (l.type === "turn_context" && typeof p.model === "string") model = p.model;
-    else if (l.type === "compacted") s.compactions++, reads.compacted(s.steps), outs.compacted(s.steps), skills.compacted(s.steps);
+    else if (l.type === "compacted") s.compactions++, reads.compacted(s.steps), outs.compacted(s.steps), fetches.compacted(s.steps), skills.compacted(s.steps);
     else if (l.type === "response_item" && p.type === "additional_tools" && Array.isArray(p.tools))
       // Each MCP server is one `mcp__<server>` namespace holding its tool definitions.
       schemas(s, Object.fromEntries(p.tools.flatMap((ns: any) => (ns?.type === "namespace" && server(ns.name) ? [[server(ns.name)!, ns.tools ?? []]] : []))));
@@ -246,6 +259,7 @@ export async function parseCodex(file: string): Promise<SessionStats> {
   ({ reads: s.reads, rereads: s.rereads } = reads.finish(s.steps));
   s.commands = cmds.finish(s.steps);
   s.outputs = outs.finish(s.steps);
+  s.fetches = fetches.finish(s.steps);
   return s;
 }
 

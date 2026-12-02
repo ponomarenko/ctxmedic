@@ -64,9 +64,9 @@ stays a read-only diagnosis; prescriptions name the runtime fix.
 
 - [x] Repeated reads of the same unchanged file in one session (#70)
 - [x] The same shell command run three or more times (#71)
-- [ ] Oversized tool output in context (test runners, installs, builds, linters) (#72)
+- [x] Oversized tool output in context (test runners, installs, builds, linters) (#72)
 - [ ] Full-resolution images and screenshots (#73)
-- [ ] The same URL fetched more than once (#74)
+- [x] The same URL fetched more than once (#74)
 - [x] The same skill loaded more than once per session (#75)
 - [x] Skills never used, and skills far costlier per use than the others
 - [ ] Large reads carried in the prompt cache: cost of the cache write plus every later cache read until compaction (#76)

@@ -239,6 +239,13 @@ const en: Messages = {
       action: (f) =>
         `Read once and refer back: give reads a line range (offset and limit), read the symbol instead of the whole file, or turn on a read cache in the harness. Most repeated: ${d(f, "worstFile")} (${n(d(f, "worstRepeats"))} repeats).`,
     },
+    FIN_REPEATED_FETCH: {
+      name: "Echolalia",
+      prognosis: (f) =>
+        `${n(d(f, "repeats"))} fetches of pages already in context put ${n(d(f, "wastedTokens"))} tokens into it again, carried on every later step (${n(d(f, "carriedTokens"))} token-steps in ${d(f, "days")} days).`,
+      action: (f) =>
+        `Fetch a page once and refer back: ask everything you need from it in one fetch, or save it to a file the agent can read in parts. Most fetched: ${d(f, "worstUrl")} (${n(d(f, "worstRepeats"))} repeats).`,
+    },
     FIN_REPEATED_SKILL: {
       name: "Relapse",
       prognosis: (f) =>

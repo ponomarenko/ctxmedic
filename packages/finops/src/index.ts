@@ -10,6 +10,7 @@ export * from "./detectors.js";
 export * from "./cache.js";
 export * from "./reads.js";
 export * from "./commands.js";
+export * from "./fetches.js";
 export * from "./outputs.js";
 export * from "./skills.js";
 

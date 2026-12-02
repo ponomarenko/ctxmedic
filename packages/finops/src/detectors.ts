@@ -229,6 +229,44 @@ export const repeatedCommand = detector("FIN_REPEATED_COMMAND", ({ sessions, day
     });
 });
 
+export const repeatedFetch = detector("FIN_REPEATED_FETCH", ({ sessions, days }, { minRepeats }) => {
+  const byUrl = new Map<string, { repeats: number; wasted: number }>();
+  let usd = 0;
+  let repeats = 0;
+  let wasted = 0;
+  let carried = 0;
+  let affected = 0;
+  for (const s of sessions) {
+    const fetches = s.fetches ?? []; // sessions parsed before #74 have none
+    if (!fetches.length) continue;
+    affected++;
+    const p = priceOf(Object.keys(s.models)[0] ?? "claude-sonnet-5-5").price;
+    for (const f of fetches) {
+      repeats += f.repeats;
+      wasted += f.wastedTokens;
+      carried += f.carriedTokens;
+      usd += (f.wastedTokens * p.cacheWrite + f.carriedTokens * p.cacheRead) / 1e6;
+      const u = byUrl.get(f.url) ?? { repeats: 0, wasted: 0 };
+      u.repeats += f.repeats;
+      u.wasted += f.wastedTokens;
+      byUrl.set(f.url, u);
+    }
+  }
+  if (repeats < minRepeats) return [];
+  usd = monthly(usd, days);
+  const [worstUrl, worst] = [...byUrl].sort((a, b) => b[1].wasted - a[1].wasted || b[1].repeats - a[1].repeats || a[0].localeCompare(b[0]))[0]!;
+  return [
+    {
+      ruleId: "FIN_REPEATED_FETCH",
+      severity: sev(usd),
+      message: `${repeats} repeated fetch(es) of ${byUrl.size} URL(s) in ${affected} session(s) put ${wasted.toLocaleString("en")} tokens into context again (most: ${worstUrl}, ${worst.repeats} repeat(s))`,
+      files: [],
+      data: { repeats, urls: byUrl.size, sessions: affected, wastedTokens: wasted, carriedTokens: carried, worstUrl, worstRepeats: worst.repeats, days },
+      monthlySavingsUsd: round(usd),
+    },
+  ];
+});
+
 export const compactionReread = detector("FIN_COMPACTION_REREAD", ({ sessions, days, root }, { minRereads }) => {
   const byFile = new Map<string, { rereads: number; tokens: number }>();
   let usd = 0;
@@ -427,4 +465,4 @@ export const costlySkill = detector("FIN_COSTLY_SKILL", ({ sessions, days, files
     });
 });
 
-export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, compactionReread, largeOutput, repeatedSkill, unusedSkill, costlySkill] as Detector[];
+export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, repeatedFetch, compactionReread, largeOutput, repeatedSkill, unusedSkill, costlySkill] as Detector[];

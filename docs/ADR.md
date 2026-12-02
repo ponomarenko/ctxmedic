@@ -739,3 +739,29 @@ body tokens and one cost per invocation. The parse cache went to version 8.
   Code profile lists skill paths, so the rule covers Claude Code for now.
   `FIN_UNUSED_MCP` still counts sessions of all projects; to be aligned.
 
+
+## ADR-044 Repeated URL fetches: one copy in context per page
+`FIN_REPEATED_FETCH` (#74) follows the tracker pattern of ADR-037
+(`FetchTracker` in `packages/finops/src/fetches.ts`, aggregates in
+`SessionStats.fetches`, cache version 9).
+
+- **A repeat is a fetch while the earlier copy is still in context.** A page
+  does not change with the workspace, so unlike `FIN_REPEATED_COMMAND` no edit
+  resets it. A compaction does: the summary dropped the page. A failed fetch
+  brought no page, so retrying it is no repeat.
+- **One page, several spellings.** `normalizeUrl` lowercases the host, drops
+  the default port, the fragment and a trailing `/`, and treats `http` like
+  `https` (`WebFetch` upgrades it). The query stays, since it can select
+  another page.
+- **Query values are never stored.** They can hold tokens that the secret
+  patterns miss, so the cache keeps `?…` in their place. URLs that differ only
+  in their query are therefore grouped as one URL across sessions.
+- **Sources.** Claude Code's `WebFetch` gives the result, so tokens and cost
+  are known. Codex logs `web_search_call` with `open_page` but not the page,
+  so its repeats are counted at 0 tokens. `curl` and `wget` stay commands
+  (`FIN_REPEATED_COMMAND`), so one fetch is not reported twice.
+- **One finding for all sessions**, like `FIN_REPEATED_READ`: total repeats
+  and cost, with the most repeated URL named. `minRepeats` (default 1).
+- **Known over-count:** a second `WebFetch` of one URL with another prompt
+  asks a new question. It is still reported, because one fetch that asks
+  everything costs less.
