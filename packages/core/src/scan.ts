@@ -91,6 +91,14 @@ export interface ScanOptions {
 export async function scan(root: string, profiles: HarnessProfile[], opts: ScanOptions = {}): Promise<ScannedFile[]> {
   root = path.resolve(root);
   const home = homeDir();
+  // A symlink's realpath must use the same spelling as `path`, or a root under a symlinked dir
+  // (macOS /var -> /private/var) makes a link and its target look like two different files.
+  const real = async (p: string) => [await fs.realpath(p).catch(() => p), p] as const;
+  const prefixes = [await real(root), await real(home)].filter(([r, p]) => r !== p);
+  const spell = (rp: string) => {
+    for (const [r, p] of prefixes) if (rp === r || rp.startsWith(r + path.sep)) return p + rp.slice(r.length);
+    return rp;
+  };
   const byPath = new Map<string, ScannedFile>();
   for (const h of profiles) {
     for (const [role, set] of Object.entries(h.files) as [FileRole, { project: string[]; global: string[] }][]) {
@@ -124,7 +132,7 @@ export async function scan(root: string, profiles: HarnessProfile[], opts: ScanO
               linkTarget: e.linkTarget,
               broken: e.broken,
               loop: e.loop,
-              realpath: e.realpath,
+              realpath: e.realpath && spell(e.realpath),
               text,
               tokens: role === "mcp" ? 0 : countTokens(text ?? ""),
             });

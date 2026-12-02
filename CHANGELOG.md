@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/ponomarenko/ctxmedic/compare/v0.25.0...v0.25.1) (2026-12-02)
+
+
+### Continuous Integration
+
+* Bump actions/create-github-app-token from 3.3.0 to 3.4.0 ([#143](https://github.com/ponomarenko/ctxmedic/issues/143)) ([4b248a1](https://github.com/ponomarenko/ctxmedic/commit/4b248a16dca157155fc64d68e69a5d61290ab244))
+
 ## [0.25.0](https://github.com/ponomarenko/ctxmedic/compare/v0.24.0...v0.25.0) (2026-12-01)
 
 
