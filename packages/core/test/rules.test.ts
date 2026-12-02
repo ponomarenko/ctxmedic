@@ -357,6 +357,16 @@ describe("WARN_SKILL_BUDGET", () => {
     expect(await found(project({ ...files, "ctxmedic.config.json": JSON.stringify({ rules: { WARN_SKILL_BUDGET: ["on", { tokens: 100 }] } }) }))).toEqual([["size", [".claude/skills/a/SKILL.md"]]]);
   });
 
+  it("reports skill descriptions that add up past the budget, once per harness", async () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 6 }, (_, i) => [`.claude/skills/s${i}/SKILL.md`, skill(`s${i}`, `Handles task number ${i}. ${"Use when the user asks about this exact topic. ".repeat(i + 1)}`)]),
+    );
+    const descriptions = async (root: string) => (await found(root)).filter(([kind]) => kind === "descriptions");
+    expect(await descriptions(project(files))).toEqual([]);
+    const tight = await descriptions(project({ ...files, "ctxmedic.config.json": JSON.stringify({ rules: { WARN_SKILL_BUDGET: ["on", { descriptionTokens: 50 }] } }) }));
+    expect(tight).toEqual([["descriptions", Array.from({ length: 6 }, (_, i) => `.claude/skills/s${5 - i}/SKILL.md`)]]);
+  });
+
   it("compares content words, so trigger boilerplate and word forms do not count", () => {
     expect(wordSimilarity("Use when the user asks to format SQL", "Use when the user asks to review a PR")).toBe(0);
     expect(wordSimilarity("Organizes keywords", "organize keyword")).toBe(1);

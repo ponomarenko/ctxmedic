@@ -1,6 +1,6 @@
 # WARN_SKILL_BUDGET
 
-Keep skill bodies small and skill descriptions distinct.
+Keep skill bodies small and skill descriptions short and distinct.
 
 | | |
 |---|---|
@@ -12,8 +12,9 @@ Keep skill bodies small and skill descriptions distinct.
 
 ## Why
 
-Only a skill's name and description sit in the context at session start. When the agent decides a skill fits, it loads the whole body, and that body then stays in the context for the rest of the session. Two problems follow:
+Only a skill's name and description sit in the context at session start. When the agent decides a skill fits, it loads the whole body, and that body then stays in the context for the rest of the session. Three problems follow:
 
+- **Too many descriptions** add up. Each one is small, about 100 tokens, but every skill a harness loads pays it in every session, used or not. A few dozen installed skills cost thousands of tokens before the user types anything.
 - **A large body** costs its full size on every load, even when the request needs one paragraph of it. Skills are built for progressive disclosure: a short `SKILL.md` that links to reference files the agent opens only when needed.
 - **Overlapping descriptions** make skills compete for the same requests. The agent may pick the wrong one, or load both and pay twice.
 
@@ -22,6 +23,7 @@ Only a skill's name and description sit in the context at session start. When th
 ## What it checks
 
 - **Size:** the body (everything after the frontmatter) above `tokens`. One finding per skill.
+- **Descriptions:** per harness, the name and description tokens of every skill it loads (project and global), summed, above `descriptionTokens`. One finding per harness, listing the skills from the longest description down. The count matches the skill part of the startup load.
 - **Overlap:** for every pair of skills that one harness loads, the similarity of their descriptions above `similarity`. One finding per pair. Similarity is Jaccard over content words:
   - lowercase;
   - trigger boilerplate such as "use", "when", "user", "asks" and "skill" is dropped;
@@ -65,6 +67,7 @@ Short summary of the method. Details: [reference/clustering.md](reference/cluste
 |---|---|---|---|
 | `tokens` | integer | `5000` | Body tokens above which a skill is reported. |
 | `similarity` | number between 0 and 1 | `0.35` | Description similarity above which two skills are reported. |
+| `descriptionTokens` | integer | `2000` | Total name and description tokens per harness above which the skill list is reported. |
 
 ```json
 { "rules": { "WARN_SKILL_BUDGET": ["on", { "tokens": 8000, "similarity": 0.5 }] } }

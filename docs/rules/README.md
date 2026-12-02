@@ -17,7 +17,7 @@ Rules with `FIN_` read your local session logs; the others read config files.
 | [`WARN_STALE_REFERENCE`](WARN_STALE_REFERENCE.md) | Paths and scripts named in instructions must exist | `problem` |  | ✔ |
 | [`WARN_REPEATED_INSTRUCTION`](WARN_REPEATED_INSTRUCTION.md) | Do not repeat an instruction in the files a harness loads together | `suggestion` | ✔ | ✔ |
 | [`INFO_NO_EFFECT_INSTRUCTION`](INFO_NO_EFFECT_INSTRUCTION.md) | Replace instructions the agent cannot act on with concrete, checkable ones | `suggestion` |  | ✔ |
-| [`WARN_SKILL_BUDGET`](WARN_SKILL_BUDGET.md) | Keep skill bodies small and skill descriptions distinct | `suggestion` |  | ✔ |
+| [`WARN_SKILL_BUDGET`](WARN_SKILL_BUDGET.md) | Keep skill bodies small and skill descriptions short and distinct | `suggestion` |  | ✔ |
 | [`WARN_TOOLCHAIN_OVERLAP`](WARN_TOOLCHAIN_OVERLAP.md) | Leave formatting and lint rules to the tools that enforce them | `suggestion` |  | ✔ |
 | [`INFO_OFF_STACK_INSTRUCTION`](INFO_OFF_STACK_INSTRUCTION.md) | Drop instructions about languages and frameworks the project does not use | `suggestion` |  | ✔ |
 | [`INFO_PATH_SCOPED_INSTRUCTION`](INFO_PATH_SCOPED_INSTRUCTION.md) | Move instructions for one folder into that harness's folder-scoped rules | `suggestion` |  | ✔ |
@@ -135,7 +135,7 @@ critical); a rule given options replaces them. `ignores` add up.
 | `INFO_UNUSED_DISABLE` | info | warning |
 | `INFO_NO_EFFECT_INSTRUCTION` | info | warning |
 | `INFO_OFF_STACK_INSTRUCTION` | info | warning |
-| `WARN_SKILL_BUDGET` | `tokens: 5000`, `similarity: 0.35` | `tokens: 3000`, `similarity: 0.25` |
+| `WARN_SKILL_BUDGET` | `tokens: 5000`, `similarity: 0.35`, `descriptionTokens: 2000` | `tokens: 3000`, `similarity: 0.25`, `descriptionTokens: 1000` |
 | `FIN_CONTEXT_SNOWBALL` | `steps: 35` | `steps: 25` |
 | `FIN_CACHE_MISS` | `minHitRatio: 0.4` | `minHitRatio: 0.5` |
 | `FIN_MODEL_OVERKILL` | `minSessions: 3` | `minSessions: 2` |

@@ -176,11 +176,15 @@ const en: Messages = {
       prognosis: (f) =>
         d(f, "kind") === "overlap"
           ? `Skills ${d(f, "skills")} compete for the same requests: the agent may pick the wrong one, or load both and pay twice.`
-          : `${n(d(f, "tokens"))} tokens enter the context every time this skill loads, most of them unrelated to the request at hand.`,
+          : d(f, "kind") === "descriptions"
+            ? `${n(d(f, "tokens"))} tokens of skill names and descriptions sit in every ${d(f, "harness")} session from the start, whether any of the ${n(d(f, "skills"))} skills is used or not.`
+            : `${n(d(f, "tokens"))} tokens enter the context every time this skill loads, most of them unrelated to the request at hand.`,
       action: (f) =>
         d(f, "kind") === "overlap"
           ? `Merge the two skills, or rewrite their descriptions so each names its own trigger: ${f.files.join(" and ")}.`
-          : `Split ${f.files[0]} under ${n(d(f, "threshold"))} tokens: keep a short summary in SKILL.md and move details into reference files it links to.`,
+          : d(f, "kind") === "descriptions"
+            ? `Bring the total under ${n(d(f, "threshold"))} tokens: remove skills this project never uses and shorten the longest descriptions to one trigger sentence, starting with ${f.files.slice(0, 3).join(", ")}.`
+            : `Split ${f.files[0]} under ${n(d(f, "threshold"))} tokens: keep a short summary in SKILL.md and move details into reference files it links to.`,
     },
     WARN_TOOLCHAIN_OVERLAP: {
       name: "Double Prescription",

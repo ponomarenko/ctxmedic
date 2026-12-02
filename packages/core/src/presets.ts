@@ -19,7 +19,7 @@ export const PRESETS: Record<PresetName, { rules: Partial<Record<RuleId, RuleEnt
       INFO_UNUSED_DISABLE: "warning",
       INFO_NO_EFFECT_INSTRUCTION: "warning",
       INFO_OFF_STACK_INSTRUCTION: "warning",
-      WARN_SKILL_BUDGET: ["on", { tokens: 3000, similarity: 0.25 }],
+      WARN_SKILL_BUDGET: ["on", { tokens: 3000, similarity: 0.25, descriptionTokens: 1000 }],
       FIN_CONTEXT_SNOWBALL: ["on", { steps: 25 }],
       FIN_CACHE_MISS: ["on", { minHitRatio: 0.5 }],
       FIN_MODEL_OVERKILL: ["on", { minSessions: 2 }],

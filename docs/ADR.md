@@ -664,3 +664,20 @@ fed by both parsers next to `CommandTracker`, with aggregates in
 - **`ContextWindow`** (`window.ts`) holds the compaction steps and the
   "stays until the next compaction" rule of ADR-039, shared by `ReadTracker`
   and `OutputTracker` so carried costs agree; #76 builds on it.
+
+## ADR-041 Skill descriptions: a total budget per harness
+Every skill a harness loads puts its name and description in the context at
+session start (the startup load already counts them). Each is small, so no
+single skill looks expensive, but the sum grows with every installed skill.
+`WARN_SKILL_BUDGET` gets a third check, `kind: "descriptions"`: per harness,
+the summed name + description tokens above `descriptionTokens`.
+
+- **Same rule, not a new one.** It answers the same question as the size and
+  overlap checks: what valid skills cost. A separate option keeps the
+  threshold independent.
+- **Same count as the startup load** (`vitals.ts`), so the finding and the
+  startup numbers agree. Symlinked skills count once.
+- **Default 2,000 tokens** (1,000 in `ctxmedic:strict`): about 20 skills at
+  the ~100 tokens per description that large skill marketplaces report. The
+  fix is fewer skills or one-sentence triggers, so the finding lists skills
+  from the longest description down.
