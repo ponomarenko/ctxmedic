@@ -681,3 +681,24 @@ the summed name + description tokens above `descriptionTokens`.
   the ~100 tokens per description that large skill marketplaces report. The
   fix is fewer skills or one-sentence triggers, so the finding lists skills
   from the longest description down.
+
+## ADR-042 Skill structure: procedures only, file-level checks
+`INFO_SKILL_STRUCTURE` lints the shape of skills that read as procedures, after
+the checklist large skill marketplaces use (numbered steps with one objective,
+a check of each result, an error-recovery table where "try again" does not
+count).
+
+- **Procedures only.** Many skills are references, style guides or rule lists;
+  asking them for steps and recovery is noise. A skill is a procedure when it
+  has at least `minSteps` numbered steps (default 3) of which two run a
+  command (inline code) or are `Step N` headings, or two shell blocks. Counting
+  any numbered list flagged 47 of 110 real skills, most of them lists of tips;
+  requiring commands brought it to 25, nearly all setup and build runbooks.
+- **File-level, not per step.** "Has a result check" and "has recovery" are
+  checked for the whole skill: splitting prose into steps reliably needs more
+  than Markdown gives. `shortcut:` noted in the rule.
+- **Info by default** (warning in `ctxmedic:strict`): the skill works, it is
+  just likely to fail silently. The exception is `mcp-config`, a `.mcp.json` in
+  the skill folder, reported as a warning: it costs tokens in every session.
+- **No line limit.** A 500-line cap would duplicate `WARN_SKILL_BUDGET`, which
+  limits the body in tokens.

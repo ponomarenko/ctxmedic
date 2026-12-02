@@ -186,6 +186,25 @@ const en: Messages = {
             ? `Bring the total under ${n(d(f, "threshold"))} tokens: remove skills this project never uses and shorten the longest descriptions to one trigger sentence, starting with ${f.files.slice(0, 3).join(", ")}.`
             : `Split ${f.files[0]} under ${n(d(f, "threshold"))} tokens: keep a short summary in SKILL.md and move details into reference files it links to.`,
     },
+    INFO_SKILL_STRUCTURE: {
+      name: "Missing Care Plan",
+      prognosis: (f) =>
+        ({
+          "mcp-config": "The skill's tool server loads all of its tool definitions into every session, whether the skill runs or not.",
+          unnumbered: "Without numbered steps the agent may skip or reorder commands, and nobody can tell which step went wrong.",
+          "no-verification": "Nothing tells the agent how to check a step worked, so it moves on after a failure and reports success.",
+          "no-recovery": "When a step fails, the agent improvises: it retries the same command, guesses a fix or gives up.",
+          "retry-only": "Retrying the same command after a failure usually fails the same way and burns tokens until a timeout.",
+        })[d(f, "problem") as string] ?? "",
+      action: (f) =>
+        ({
+          "mcp-config": `Remove the .mcp.json next to ${f.files[0]}; call the tools from a script in the skill, so only the result enters the context.`,
+          unnumbered: `Number the steps in ${f.files[0]}, one objective and one command each.`,
+          "no-verification": `After each command in ${f.files[0]}, say what output or exit code means it worked before the next step.`,
+          "no-recovery": `Add an "Errors" section to ${f.files[0]}: a table of the failures each step can hit and the fix for each.`,
+          "retry-only": `Replace "try again" in ${f.files[0]} with each known failure and its concrete fix.`,
+        })[d(f, "problem") as string] ?? "",
+    },
     WARN_TOOLCHAIN_OVERLAP: {
       name: "Double Prescription",
       prognosis: (f) =>

@@ -322,6 +322,56 @@ describe("INFO_NO_EFFECT_INSTRUCTION", () => {
   });
 });
 
+describe("INFO_SKILL_STRUCTURE", () => {
+  const skill = (body: string) => `---\nname: s\ndescription: Deploys the app. Use when asked to deploy.\n---\n${body}\n`;
+  const fence = "```";
+  const run = async (body: string, extra: Record<string, string> = {}, config?: object) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-structure-"));
+    const files = { ".claude/skills/s/SKILL.md": skill(body), ...extra, ...(config ? { "ctxmedic.config.json": JSON.stringify(config) } : {}) };
+    for (const [p, c] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true });
+      fs.writeFileSync(path.join(root, p), c);
+    }
+    return (await examine(root, harnesses, { global: false })).findings.filter((f) => f.ruleId === "INFO_SKILL_STRUCTURE").map((f) => f.data.problem);
+  };
+  const good = [
+    "1. Build: `docker build -t app .` It should print `Successfully tagged`.",
+    "2. Push: `docker push registry/app`.",
+    "3. Check the digest is printed.",
+    "",
+    "## Errors",
+    "",
+    "| Failure | Fix |",
+    "|---|---|",
+    "| `denied` | Run `docker login` and repeat step 2. |",
+  ].join("\n");
+
+  it("passes a procedure with numbered steps, checks and recovery", async () => {
+    expect(await run(good)).toEqual([]);
+  });
+
+  it("leaves reference skills and numbered tips alone", async () => {
+    expect(await run("## Style\n\n- Prefer short names.\n- Keep functions small.\n\nUse tabs.")).toEqual([]);
+    expect(await run("1. Does it need to exist?\n2. Is it in the codebase already?\n3. Is it one line?")).toEqual([]);
+  });
+
+  it("reports each missing part of a procedure", async () => {
+    const blocks = `${fence}bash\ndocker build .\n${fence}\n\n${fence}bash\ndocker push app\n${fence}`;
+    expect(await run(blocks)).toEqual(["unnumbered", "no-verification", "no-recovery"]);
+    const steps = "1. Build: `docker build .`\n2. Push: `docker push app`\n3. Verify the digest.";
+    expect(await run(`${steps}\n\nIf the push fails, run \`docker login\`.`)).toEqual([]);
+    expect(await run(`${steps}\n\n## Troubleshooting\n\nIf anything goes wrong, try again.`)).toEqual(["retry-only"]);
+    expect(await run(`${steps}\n\nIf anything goes wrong, try again.`)).toEqual(["retry-only"]);
+  });
+
+  it("reports a .mcp.json next to any skill, and honors minSteps", async () => {
+    expect(await run("Reference only.", { ".claude/skills/s/.mcp.json": "{}" })).toEqual(["mcp-config"]);
+    const steps = "1. Run `make build`.\n2. Run `make push`.\n3. Run `make deploy`.";
+    expect(await run(steps)).toEqual(["no-verification", "no-recovery"]);
+    expect(await run(steps, {}, { rules: { INFO_SKILL_STRUCTURE: ["on", { minSteps: 5 }] } })).toEqual([]);
+  });
+});
+
 describe("WARN_SKILL_BUDGET", () => {
   const skill = (name: string, description: string, body = "Steps go here.") => `---\nname: ${name}\ndescription: ${description}\n---\n${body}\n`;
   const project = (files: Record<string, string>) => {
