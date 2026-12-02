@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { analyze, costOf, parseClaude, SkillTracker, skillName } from "@ctxmedic/finops";
+import { analyze, costOf, parseClaude, parseCodex, SkillTracker, skillName } from "@ctxmedic/finops";
 
 const BODY = "Deploy the app.\n".repeat(50);
 
@@ -139,5 +139,37 @@ describe("parseClaude: skills", () => {
     const cache = fs.readFileSync(path.join(home, ".ctxmedic/cache.json"), "utf8");
     expect(cache).toContain('"name":"deploy"');
     expect(cache).not.toContain("BODY-MARKER");
+  });
+});
+
+// ---- Codex parser (Task 3) ----
+describe("parseCodex: skills", () => {
+  const call = (id: string, cmd: string) => ({ timestamp: ts(), type: "response_item", payload: { type: "function_call", name: "exec_command", call_id: id, arguments: JSON.stringify({ cmd, workdir: "/p" }) } });
+  const out = (id: string) => ({ timestamp: ts(), type: "response_item", payload: { type: "function_call_output", call_id: id, output: JSON.stringify({ output: SECRET }) } });
+  let total = 0;
+  const tokens = () => ({ timestamp: ts(), type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { total_tokens: ++total }, last_token_usage: { input_tokens: 30_000, cached_input_tokens: 28_000, output_tokens: 5 } } } });
+  const turn = () => ({ timestamp: ts(), type: "turn_context", payload: { model: "gpt-5", cwd: "/p" } });
+  const parseRows = async (rows: unknown[]) => parseCodex(write(fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-codex-skill-")), rows));
+
+  it("counts a relative SKILL.md read as a skill load with its window, and takes cwd from session_meta", async () => {
+    step = 0;
+    const s = await parseRows([
+      { timestamp: ts(), type: "session_meta", payload: { id: "x", cwd: "/p" } },
+      turn(),
+      call("a", "cat skills/deploy/SKILL.md"), out("a"), tokens(), tokens(),
+      turn(), tokens(),
+    ]);
+    expect(s.cwd).toBe("/p");
+    expect(s.skills[0]).toMatchObject({ name: "deploy", loads: 1, repeats: 0 });
+    expect(s.skills[0]!.windowsUsd).toHaveLength(1);
+    expect(s.skills[0]!.windowsUsd[0]).toBeCloseTo((s.models["gpt-5"]!.costUsd * 2) / 3, 10);
+    expect(JSON.stringify(s)).not.toContain("BODY-MARKER");
+  });
+
+  it("reports a second read in one epoch as a repeat, not as a repeated file read", async () => {
+    step = 0;
+    const s = await parseRows([turn(), call("a", "cat skills/deploy/SKILL.md"), out("a"), tokens(), call("b", "sed -n '1,200p' skills/deploy/SKILL.md"), out("b"), tokens()]);
+    expect(s.skills[0]).toMatchObject({ name: "deploy", loads: 2, repeats: 1 });
+    expect(s.reads).toEqual([]);
   });
 });

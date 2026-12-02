@@ -210,12 +210,17 @@ export async function parseCodex(file: string): Promise<SessionStats> {
   const reads = new ReadTracker();
   const cmds = new CommandTracker();
   const outs = new OutputTracker();
+  const skills = new SkillTracker();
+  const costs: number[] = [];
   for await (const l of lines(file)) {
     stamp(s, l.timestamp);
     const p = l.payload ?? {};
-    if (l.type === "response_item") codexTools(reads, cmds, outs, p, s.steps);
+    if ((l.type === "session_meta" || l.type === "turn_context") && typeof p.cwd === "string") s.cwd ??= p.cwd;
+    // Each user turn starts with a turn_context line: it ends the open skill windows.
+    if (l.type === "turn_context") skills.prompt(s.steps);
+    if (l.type === "response_item") codexTools(reads, cmds, outs, skills, p, s.steps);
     if (l.type === "turn_context" && typeof p.model === "string") model = p.model;
-    else if (l.type === "compacted") s.compactions++, reads.compacted(s.steps), outs.compacted(s.steps);
+    else if (l.type === "compacted") s.compactions++, reads.compacted(s.steps), outs.compacted(s.steps), skills.compacted(s.steps);
     else if (l.type === "response_item" && p.type === "additional_tools" && Array.isArray(p.tools))
       // Each MCP server is one `mcp__<server>` namespace holding its tool definitions.
       schemas(s, Object.fromEntries(p.tools.flatMap((ns: any) => (ns?.type === "namespace" && server(ns.name) ? [[server(ns.name)!, ns.tools ?? []]] : []))));
@@ -228,9 +233,12 @@ export async function parseCodex(file: string): Promise<SessionStats> {
       const cached = u.cached_input_tokens ?? 0;
       const write = u.cache_write_input_tokens ?? 0;
       // OpenAI input_tokens include the cached part.
-      addStep(s, model, { input: Math.max(0, (u.input_tokens ?? 0) - cached - write), output: u.output_tokens ?? 0, cacheRead: cached, cacheWrite: write });
+      const usage = { input: Math.max(0, (u.input_tokens ?? 0) - cached - write), output: u.output_tokens ?? 0, cacheRead: cached, cacheWrite: write };
+      addStep(s, model, usage);
+      costs.push(costOf(model, usage));
     }
   }
+  s.skills = skills.finish(costs);
   ({ reads: s.reads, rereads: s.rereads } = reads.finish(s.steps));
   s.commands = cmds.finish(s.steps);
   s.outputs = outs.finish(s.steps);
@@ -241,9 +249,10 @@ export async function parseCodex(file: string): Promise<SessionStats> {
  * Codex tool calls: it reads files through the shell (`cat`, `sed -n`, `nl -ba`), runs commands with `shell` or
  * `exec_command`, and changes files with `apply_patch`.
  */
-function codexTools(reads: ReadTracker, cmds: CommandTracker, outs: OutputTracker, p: any, step: number) {
+function codexTools(reads: ReadTracker, cmds: CommandTracker, outs: OutputTracker, skills: SkillTracker, p: any, step: number) {
   if (p.type === "function_call_output" || p.type === "custom_tool_call_output") {
     const text = resultText(p.output);
+    skills.body(p.call_id, text, step);
     reads.result(p.call_id, text, step);
     outs.result(p.call_id, text, step);
     return cmds.result(p.call_id, text, step);
@@ -267,7 +276,10 @@ function codexTools(reads: ReadTracker, cmds: CommandTracker, outs: OutputTracke
   if (!script.trim()) return;
   if (script.trimStart().startsWith("apply_patch")) return patched(patchedFiles(script, args.workdir));
   const read = shellRead(script, args.workdir);
-  if (read) reads.readCall(p.call_id, read.path, read.range);
+  // A SKILL.md read is a skill load (FIN_REPEATED_SKILL), not a file read (FIN_REPEATED_READ).
+  // shortcut: a partial read (sed -n 1,80p) counts as a full load; split by range if fixtures show inflated costs.
+  if (read && SKILL_FILE.test(read.path)) skills.call(p.call_id, read.path, step);
+  else if (read) reads.readCall(p.call_id, read.path, read.range);
   // A file read is FIN_REPEATED_READ's; every other command is tracked here.
   else cmds.call(p.call_id, script), outs.call(p.call_id, script);
 }
