@@ -610,3 +610,132 @@ the parse has to see them, but nothing else may keep them.
 - **Known over-count:** output that changes without a file change (polling
   CI, `git log` after an outside commit) looks like a repeat. The threshold
   and the option cover the common polling case.
+
+## ADR-039 Re-reads after compaction, and copies leave context at compaction
+`FIN_COMPACTION_REREAD` (#77) extends `ReadTracker` (ADR-037) rather than adding
+a tracker: compactions and reads are already there. Its aggregates go to
+`SessionStats.rereads` (path, re-reads, tokens, carried tokens); the parse cache
+moves to version 6.
+
+- **What a re-read is.** The first read of a file after a compaction, any
+  range, when the file was read before it (also several compactions back) and
+  did not change since. A read after an edit or patch is new information, as in
+  FIN_REPEATED_READ. Later reads of the same unchanged range are repeats and
+  stay with FIN_REPEATED_READ, so one read is never counted by both.
+- **The issue's scope, narrowed.** The issue asks to count reads after
+  compaction of files read before. Counting every such read would double-count
+  the repeats; counting the first one per file and compaction measures exactly
+  what the summary lost.
+- **A copy leaves context at the next compaction.** Carried tokens (the cache
+  reads a copy costs while it stays) now run until the next compaction or the
+  session end, for both re-reads and FIN_REPEATED_READ's repeats. Before, a
+  repeat was carried to the session end even across a compaction, which
+  over-counted long sessions. Each copy records how many compactions came
+  before it, so a compaction logged at the same step count as a read is
+  ordered correctly.
+- **The savings are an upper bound.** Some re-reads are needed even with a good
+  summary; the docs page says so. Prescriptions are runtime habits: shorter
+  sessions, hand-off notes, and telling `/compact` what to keep.
+- **Known limit:** shell changes are not seen (same `shortcut:` as ADR-037).
+
+## ADR-040 Large command output: sizes per family, threshold at check time
+`FIN_LARGE_OUTPUT` (#72) adds `OutputTracker` (`packages/finops/src/outputs.ts`),
+fed by both parsers next to `CommandTracker`, with aggregates in
+`SessionStats.outputs`; the parse cache moves to version 7.
+
+- **Shell commands only.** Claude Code's `Bash` and Codex's `shell` and
+  `exec_command`. File reads through the shell go to `ReadTracker`, as in
+  ADR-038; large file reads are #76's subject.
+- **Families from words.** `outputFamily` splits the normalized command into
+  words and checks install (a package manager followed by an install verb),
+  test, lint and build in that order, else `other`. No regex runs over the
+  whole command, so hostile input stays linear. Word matching misreads
+  commands that only mention a family word (`grep build`); `shortcut:` in the
+  docs page.
+- **Sizes, not totals, in the cache.** The threshold is an option, so the
+  parser cannot sum only what is large: it keeps, per family, the token count
+  and the steps in context of the 20 largest outputs from 1,000 tokens up,
+  plus the command of the largest. The detector applies `minTokens` and
+  `keepTokens` when it runs, and changing them needs no re-parse.
+- **The saving is the part above `keepTokens`** (default 1,000, about the 50
+  lines a `tail` keeps), priced as a cache write plus cache reads while it
+  stays in context. One finding per family, with a per-family prescription in
+  the message catalog.
+- **`ContextWindow`** (`window.ts`) holds the compaction steps and the
+  "stays until the next compaction" rule of ADR-039, shared by `ReadTracker`
+  and `OutputTracker` so carried costs agree; #76 builds on it.
+
+## ADR-041 Skill descriptions: a total budget per harness
+Every skill a harness loads puts its name and description in the context at
+session start (the startup load already counts them). Each is small, so no
+single skill looks expensive, but the sum grows with every installed skill.
+`WARN_SKILL_BUDGET` gets a third check, `kind: "descriptions"`: per harness,
+the summed name + description tokens above `descriptionTokens`.
+
+- **Same rule, not a new one.** It answers the same question as the size and
+  overlap checks: what valid skills cost. A separate option keeps the
+  threshold independent.
+- **Same count as the startup load** (`vitals.ts`), so the finding and the
+  startup numbers agree. Symlinked skills count once.
+- **Default 2,000 tokens** (1,000 in `ctxmedic:strict`): about 20 skills at
+  the ~100 tokens per description that large skill marketplaces report. The
+  fix is fewer skills or one-sentence triggers, so the finding lists skills
+  from the longest description down.
+
+## ADR-042 Skill structure: procedures only, file-level checks
+`INFO_SKILL_STRUCTURE` lints the shape of skills that read as procedures, after
+the checklist large skill marketplaces use (numbered steps with one objective,
+a check of each result, an error-recovery table where "try again" does not
+count).
+
+- **Procedures only.** Many skills are references, style guides or rule lists;
+  asking them for steps and recovery is noise. A skill is a procedure when it
+  has at least `minSteps` numbered steps (default 3) of which two run a
+  command (inline code) or are `Step N` headings, or two shell blocks. Counting
+  any numbered list flagged 47 of 110 real skills, most of them lists of tips;
+  requiring commands brought it to 25, nearly all setup and build runbooks.
+- **File-level, not per step.** "Has a result check" and "has recovery" are
+  checked for the whole skill: splitting prose into steps reliably needs more
+  than Markdown gives. `shortcut:` noted in the rule.
+- **Info by default** (warning in `ctxmedic:strict`): the skill works, it is
+  just likely to fail silently. The exception is `mcp-config`, a `.mcp.json` in
+  the skill folder, reported as a warning: it costs tokens in every session.
+- **No line limit.** A 500-line cap would duplicate `WARN_SKILL_BUDGET`, which
+  limits the body in tokens.
+
+## ADR-043 Skill usage from session logs: cost windows and a relative threshold
+Three detectors answer which skills to rewrite and which to remove, from the
+skill loads in session logs: `FIN_COSTLY_SKILL`, `FIN_UNUSED_SKILL` and
+`FIN_REPEATED_SKILL` (#75). A `SkillTracker` (`packages/finops/src/skills.ts`)
+fed by both parsers keeps aggregates only (ADR-037): name, loads, repeats,
+body tokens and one cost per invocation. The parse cache went to version 8.
+
+- **What a load is.** Claude Code: the `Skill` tool when a body follows it
+  (an "already loaded above" answer is not a load), a slash command followed
+  by a skill body, and a `Read` of a `SKILL.md`. Codex: a shell read of a
+  `SKILL.md`. Skill names drop a `plugin:` prefix; a `SKILL.md` names its
+  folder.
+- **`SKILL.md` reads belong to the skill tracker.** `ReadTracker` skips them,
+  so `FIN_REPEATED_READ` no longer reports them; otherwise the same reload
+  would be reported twice. A partial read counts as a load (`shortcut:`).
+  Once a session edits a `SKILL.md` (`Edit`, `Write`, `apply_patch`), its
+  reads of that skill are authoring, not use: they are no loads and open no
+  windows, so a skill being written is never "repeated" or "costly". Loads
+  through the `Skill` tool still count.
+- **Cost window.** The cost of the steps from the call through the step
+  before the next user prompt (Claude: a `user` line that is not `isMeta` and
+  holds no tool result; Codex: a `turn_context` line), or the session end. It
+  includes other work in that turn; large skill marketplaces measure it the
+  same way. Only invocations that loaded a body get a window.
+- **Relative threshold.** No cost per use is "too much" on its own, so
+  `FIN_COSTLY_SKILL` compares a skill's mean window with the median of the
+  user's skills that have at least `minCalls` uses, and needs `minSkills`
+  such skills (defaults 3, 3, 3). The median includes the skill itself.
+- **Compaction.** Claude Code puts invoked skills back after compaction. That
+  reload is not a repeat (ADR-039's epochs); the user cannot avoid it.
+- **Unused skills are judged where they can be used.** A project skill counts
+  only sessions whose working directory (`SessionStats.cwd`, new) is in the
+  project; a global skill counts all sessions of the harness. Only the Claude
+  Code profile lists skill paths, so the rule covers Claude Code for now.
+  `FIN_UNUSED_MCP` still counts sessions of all projects; to be aligned.
+

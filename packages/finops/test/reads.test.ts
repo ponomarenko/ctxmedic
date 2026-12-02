@@ -50,12 +50,14 @@ describe("FIN_REPEATED_READ", () => {
       assistant([{ id: "r6", name: "Read", input: { file_path: "/repo/src/other.ts" } }]),
       results([{ id: "r6", text: BODY }]),
       { type: "system", subtype: "compact_boundary", timestamp: ts(step++) },
-      ...read("r7", "/repo/src/other.ts"), // after compaction: #77's case, not this one
+      ...read("r7", "/repo/src/other.ts"), // after compaction: FIN_COMPACTION_REREAD's case, not a repeat
     ]);
     const s = await parseClaude(f);
     expect(s.reads).toEqual([{ path: "/repo/src/api.ts", reads: 4, repeats: 1, wastedTokens: expect.any(Number), carriedTokens: expect.any(Number) }]);
     expect(s.reads[0]!.wastedTokens).toBeGreaterThan(1000);
-    expect(s.reads[0]!.carriedTokens).toBe(s.reads[0]!.wastedTokens * (s.steps - 2)); // the repeat arrived after step 2
+    // The repeat arrived after step 2 and left the context at the compaction, after step 7.
+    expect(s.reads[0]!.carriedTokens).toBe(s.reads[0]!.wastedTokens * (7 - 2));
+    expect(s.rereads.map((r) => [r.path, r.rereads])).toEqual([["/repo/src/other.ts", 1]]);
     // Only aggregates: no tool input or output in what goes to the parse cache.
     expect(JSON.stringify(s)).not.toContain("SECRET-BODY-MARKER");
 
