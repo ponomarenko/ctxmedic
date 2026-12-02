@@ -361,7 +361,7 @@ export const unusedSkill = detector("FIN_UNUSED_SKILL", ({ sessions, days, files
   for (const f of files) {
     if (f.role !== "skill" || !f.text || f.broken) continue;
     const { data } = parseFrontmatter(f.text);
-    const name = typeof data?.name === "string" ? data.name : skillName(f.path);
+    const name = scannedName(f);
     for (const hid of f.harnesses) {
       // shortcut: only harnesses whose profile lists skill paths (Claude Code) have scanned skills; Codex needs its paths in the profile first.
       const hs = sessions.filter((s) => s.harness === hid && (f.scope === "global" || inProject(s, root)));
@@ -388,4 +388,41 @@ export const unusedSkill = detector("FIN_UNUSED_SKILL", ({ sessions, days, files
   return out;
 });
 
-export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, compactionReread, largeOutput, repeatedSkill, unusedSkill] as Detector[];
+/** The name a scanned skill is loaded under: frontmatter `name`, else its folder. */
+const scannedName = (f: ScannedFile) => {
+  const { data } = parseFrontmatter(f.text ?? "");
+  return typeof data?.name === "string" ? data.name : skillName(f.path);
+};
+
+export const costlySkill = detector("FIN_COSTLY_SKILL", ({ sessions, days, files }, { ratio, minCalls, minSkills }) => {
+  const windows = new Map<string, number[]>();
+  for (const s of sessions) for (const k of s.skills ?? []) windows.set(k.name, [...(windows.get(k.name) ?? []), ...k.windowsUsd]);
+  // Only skills with enough calls give a fair mean; without enough of them there is no fair median.
+  const means = [...windows]
+    .filter(([, w]) => w.length >= minCalls)
+    .map(([name, w]) => ({ name, calls: w.length, mean: w.reduce((n, x) => n + x, 0) / w.length }));
+  if (means.length < minSkills) return [];
+  const sorted = means.map((m) => m.mean).sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  if (median <= 0) return [];
+  return means
+    .filter((m) => m.mean >= ratio * median)
+    .sort((a, b) => b.mean - a.mean)
+    .map((m) => {
+      // Estimate: the calls priced at the median instead of their own mean.
+      const usd = monthly((m.mean - median) * m.calls, days);
+      const file = files.find((f) => f.role === "skill" && f.text && scannedName(f) === m.name);
+      const times = m.mean / median;
+      return {
+        ruleId: "FIN_COSTLY_SKILL" as const,
+        severity: sev(usd),
+        message: `skill "${m.name}" costs about ${m.mean.toFixed(2)} USD per use, ${times.toFixed(1)}x the median of your skills (${median.toFixed(2)} USD), over ${m.calls} uses`,
+        files: file ? [file.rel] : [],
+        data: { skill: m.name, calls: m.calls, meanUsd: round(m.mean), medianUsd: round(median), ratio: Math.round(times * 10) / 10, days },
+        monthlySavingsUsd: round(usd),
+      };
+    });
+});
+
+export const detectors: Detector[] = [unusedMcp, modelOverkill, contextSnowball, cacheMiss, repeatedRead, repeatedCommand, compactionReread, largeOutput, repeatedSkill, unusedSkill, costlySkill] as Detector[];

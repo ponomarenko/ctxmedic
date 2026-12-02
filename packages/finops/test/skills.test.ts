@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ScannedFile } from "@ctxmedic/core";
-import { analyze, costOf, parseClaude, parseCodex, repeatedSkill, SkillTracker, unusedSkill, skillName, type SessionStats, type SkillUse } from "@ctxmedic/finops";
+import { analyze, costOf, parseClaude, parseCodex, costlySkill, repeatedSkill, SkillTracker, unusedSkill, skillName, type SessionStats, type SkillUse } from "@ctxmedic/finops";
 
 const BODY = "Deploy the app.\n".repeat(50);
 
@@ -232,5 +232,31 @@ describe("FIN_UNUSED_SKILL", () => {
 
   it("reports nothing without sessions of the harness", () => {
     expect(unusedSkill.check(input([stats([], { harness: "codex" })], [skillFile("deploy")]), {})).toEqual([]);
+  });
+});
+
+describe("FIN_COSTLY_SKILL", () => {
+  const opts = { ratio: 3, minCalls: 3, minSkills: 3 };
+  const skill = (name: string, usd: number, calls = 3) => ({ name, loads: calls, windowsUsd: Array(calls).fill(usd) });
+  const four = [skill("a", 0.1), skill("b", 0.12), skill("c", 0.11), skill("deploy", 0.5)];
+
+  it("reports a skill far above the median of the others, with the matching SKILL.md", () => {
+    const file = { path: "/r/.claude/skills/deploy/SKILL.md", rel: ".claude/skills/deploy/SKILL.md", scope: "project", role: "skill", harnesses: ["claude-code"], isSymlink: false, broken: false, loop: false, text: "---\nname: deploy\ndescription: x\n---\n", tokens: 5 } as ScannedFile;
+    const [f, ...rest] = costlySkill.check(input([stats(four)], [file]), opts);
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ ruleId: "FIN_COSTLY_SKILL", files: [".claude/skills/deploy/SKILL.md"], data: { skill: "deploy", calls: 3 } });
+    expect(f!.data.ratio).toBeGreaterThanOrEqual(3);
+    expect(f!.monthlySavingsUsd).toBeGreaterThan(0);
+  });
+
+  it("needs enough qualifying skills and calls, and honors ratio", () => {
+    expect(costlySkill.check(input([stats([skill("a", 0.1), skill("deploy", 0.5)])]), opts)).toEqual([]);
+    expect(costlySkill.check(input([stats([skill("a", 0.1), skill("b", 0.12), skill("c", 0.11), skill("deploy", 0.5, 2)])]), opts)).toEqual([]);
+    expect(costlySkill.check(input([stats(four)]), { ...opts, ratio: 6 })).toEqual([]);
+  });
+
+  it("pools the windows of one skill across sessions", () => {
+    const split = [stats([skill("a", 0.1), skill("b", 0.12), skill("c", 0.11), skill("deploy", 0.5, 2)]), stats([skill("deploy", 0.5, 1)])];
+    expect(costlySkill.check(input(split), opts)).toHaveLength(1);
   });
 });

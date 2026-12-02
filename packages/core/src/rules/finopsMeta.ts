@@ -19,6 +19,9 @@ export const COMPACTION_REREAD_MIN = 1;
 export const LARGE_OUTPUT_MIN = 5_000;
 export const LARGE_OUTPUT_KEEP = 1_000;
 export const REPEATED_SKILL_MIN = 2;
+export const COSTLY_SKILL_RATIO = 3;
+export const COSTLY_SKILL_MIN_CALLS = 3;
+export const COSTLY_SKILL_MIN_SKILLS = 3;
 
 const posInt = (d: number) => z.number().int().positive().default(d);
 const ratio = (d: number) => z.number().min(0).max(1).default(d);
@@ -38,6 +41,11 @@ export const FinOptions = {
     .refine((o) => o.keepTokens < o.minTokens, { message: "keepTokens must be below minTokens" }),
   FIN_REPEATED_SKILL: z.object({ minLoads: z.number().int().min(2).default(REPEATED_SKILL_MIN) }),
   FIN_UNUSED_SKILL: z.object({}),
+  FIN_COSTLY_SKILL: z.object({
+    ratio: z.number().gt(1).default(COSTLY_SKILL_RATIO),
+    minCalls: z.number().int().min(2).default(COSTLY_SKILL_MIN_CALLS),
+    minSkills: z.number().int().min(2).default(COSTLY_SKILL_MIN_SKILLS),
+  }),
 };
 export type FinId = keyof typeof FinOptions;
 export type FinOptionsOf<K extends FinId> = z.infer<(typeof FinOptions)[K]>;
@@ -61,4 +69,5 @@ export const finopsMeta = {
   FIN_LARGE_OUTPUT: meta("FIN_LARGE_OUTPUT", "Trim long command output before it enters context"),
   FIN_REPEATED_SKILL: meta("FIN_REPEATED_SKILL", "Do not load the same skill twice in one session"),
   FIN_UNUSED_SKILL: meta("FIN_UNUSED_SKILL", "Remove skills that are never used"),
+  FIN_COSTLY_SKILL: meta("FIN_COSTLY_SKILL", "Rewrite skills that cost far more per use than the others"),
 } satisfies { [K in FinId]: RuleMeta<FinOptionsOf<K>> };
