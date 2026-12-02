@@ -24,7 +24,7 @@ import {
 } from "@ctxmedic/clinical";
 import { allRuleMeta, applyFix, capabilities, CONFIG_FILE, ConfigError, describeRules, examine, FixRefusedError, listBackups, loadConfig, loadPlugins, restoreBackup, type FixPlan, type Rule, type RuleInfo } from "@ctxmedic/core";
 import { analyze } from "@ctxmedic/finops";
-import { harnesses } from "@ctxmedic/harnesses";
+import { harnessById, harnesses } from "@ctxmedic/harnesses";
 import { startServer } from "@ctxmedic/server";
 import * as render from "./render.js";
 import { closeRuleIds, ruleDocSections } from "./render.js";
@@ -267,6 +267,47 @@ common(program.command("consult [path]").description("interactive appointment: a
       }
     }
     p.outro(m.goodbye);
+  });
+
+program
+  .command("init [harness]")
+  .description("write a starter instruction file that passes every rule (default: claude-code); never overwrites")
+  .option("--lang <lang>", "interface language (only en for now)")
+  .option("--skill <name>", "also write a SKILL.md template for a procedure skill")
+  .option("--dry-run", "show what would be written without writing")
+  .action(async (id: string = "claude-code", o: { lang?: string; skill?: string; dryRun?: boolean }) => {
+    const root = path.resolve(".");
+    const m = messages(resolveLang(o.lang) as Lang).cli.init;
+    const h = harnessById(id) ?? fail(new FixRefusedError(m.unknownHarness(id, harnesses.map((x) => x.id).join(", "))));
+    const main = h.files.instructions!.project![0]!;
+    // Another harness's file already here: link to it, as WARN_DUPLICATE_RULES would, instead of a second copy.
+    const other = harnesses.map((x) => x.files.instructions?.project?.[0]).find((f) => f && f !== main && fs.existsSync(path.join(root, f)));
+    const files: [string, string][] = [[main, m.instructions]];
+    if (o.skill !== undefined) {
+      const pattern = h.files.skill?.project?.[0];
+      if (!pattern) fail(new FixRefusedError(m.noSkills(h.id, harnesses.filter((x) => x.files.skill?.project?.length).map((x) => x.id).join(", "))));
+      // The name becomes a folder: allow only what skill names allow.
+      if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(o.skill)) fail(new FixRefusedError(m.badSkillName(o.skill)));
+      files.push([pattern.replace("*", o.skill), m.skill(o.skill)]);
+    }
+    const fresh = files.filter(([rel]) => {
+      const there = fs.existsSync(path.join(root, rel));
+      if (there) console.log(pc.yellow(m.exists(rel)));
+      return !there;
+    });
+    if (!fresh.length) return;
+    const ops = fresh.map(([rel, content]) => {
+      const abs = path.join(root, rel);
+      return rel === main && other
+        ? { kind: "symlink" as const, path: abs, target: path.relative(path.dirname(abs), fs.realpathSync(path.join(root, other))) }
+        : { kind: "write" as const, path: abs, content };
+    });
+    await applyFix({ title: m.title(h.name), ops }, { root, dryRun: o.dryRun, force: false, global: false }).catch(fail);
+    for (const op of ops) {
+      const rel = path.relative(root, op.path);
+      console.log(`${o.dryRun ? pc.yellow("dry-run") : pc.green("✔")} ${op.kind === "symlink" ? m.linked(rel, op.target) : m.created(rel)}`);
+    }
+    console.log(pc.dim(m.next));
   });
 
 program

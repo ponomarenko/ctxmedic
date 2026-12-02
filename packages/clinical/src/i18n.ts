@@ -65,6 +65,20 @@ export interface Messages {
       listAll: string;
       ambiguous: (id: string, ids: string) => string;
     };
+    init: {
+      /** Starter instruction file: every rule passes on it (#80, ADR-053). */
+      instructions: string;
+      /** Starter SKILL.md for a procedure skill named `name`. */
+      skill: (name: string) => string;
+      title: (harness: string) => string;
+      created: (file: string) => string;
+      linked: (file: string, target: string) => string;
+      exists: (file: string) => string;
+      next: string;
+      unknownHarness: (id: string, ids: string) => string;
+      noSkills: (harness: string, ids: string) => string;
+      badSkillName: (name: string) => string;
+    };
     restoreHint: string;
     restored: (id: string) => string;
     noAutoFix: string;
@@ -459,6 +473,52 @@ const en: Messages = {
       didYouMean: (ids) => `Did you mean: ${ids}?`,
       listAll: "List all rules: ctxmedic rules",
       ambiguous: (id, ids) => `${id} matches several rules: ${ids}. Give the full id.`,
+    },
+    init: {
+      instructions: `# Project instructions
+
+<!-- Written by ctxmedic init. Replace each comment with facts about this project, then delete the comment.
+Keep this file short: it loads into every session. Put what applies to one folder in that folder's own file. -->
+
+## Commands
+
+<!-- The exact commands to install, build, test and lint, in backticks. -->
+
+## Conventions
+
+<!-- What the agent cannot infer from the code: naming, error handling, files and folders not to touch. -->
+
+## Before you finish
+
+<!-- What to run and check before a task counts as done. -->
+`,
+      skill: (name) => `---
+name: ${name}
+description: <What this skill does.> Use when <the request or situation that should load it>.
+---
+
+# ${name}
+
+<!-- Written by ctxmedic init. Replace each comment, then delete it. -->
+
+## Steps
+
+1. <!-- First step, with its command in backticks. -->
+2. <!-- Next step, with its command in backticks. -->
+3. Verify the result: <!-- what output or exit code shows it worked. -->
+
+## If a step fails
+
+<!-- For each failure you know of: how to recognize it and what to do instead of retrying. -->
+`,
+      title: (harness) => `ctxmedic init: starter files for ${harness}`,
+      created: (file) => `created ${file}`,
+      linked: (file, target) => `linked ${file} → ${target}, so every harness reads the same rules`,
+      exists: (file) => `${file} already exists, left as it is`,
+      next: "Fill in the comments, then run ctxmedic checkup.",
+      unknownHarness: (id, ids) => `unknown harness "${id}"; one of: ${ids}`,
+      noSkills: (harness, ids) => `${harness} has no project skills; --skill works with: ${ids}`,
+      badSkillName: (name) => `"${name}" is not a skill name: use lowercase letters, digits and hyphens (at most 64)`,
     },
     restoreHint: "Undo a fix: ctxmedic restore <backup> (or latest)",
     restored: (id) => `Restored backup ${id}`,

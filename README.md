@@ -47,6 +47,7 @@ npx ctxmedic checkup
 
 | Command | What it does |
 |---|---|
+| `ctxmedic init [harness]` | Writes a starter instruction file that passes every rule (default `claude-code`; `--skill <name>` adds a `SKILL.md` template). Never overwrites; when another harness's file is already there, links to it instead of a second copy. |
 | `ctxmedic checkup [path]` | Full examination. `--json` for machines. Exits 1 on 🔴 findings (CI gate), or at the level `--fail-on critical|warning|info` sets, and 2 when it cannot run. `--tokens` shows where each instruction file's tokens go (rules, examples, tables, prose, decoration) and what can be trimmed. |
 | `ctxmedic treat RX-01` | Apply one prescription. `--all`, `--dry-run`, `--force`, `-y`. |
 | `ctxmedic restore [backup\|latest]` | Undo a fix from `.ctxmedic/backups`. No argument lists backups. `--dry-run`, `--force`. |

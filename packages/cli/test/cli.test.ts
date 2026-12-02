@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ClinicalReport } from "@ctxmedic/clinical";
 import { RuleInfo } from "@ctxmedic/core";
+import { harnesses } from "@ctxmedic/harnesses";
 import { fixture } from "./statuslineFixture.js";
 
 const pkg = fileURLToPath(new URL("..", import.meta.url));
@@ -91,6 +92,37 @@ describe("cli", () => {
     expect(run(["checkup", ".", "--fail-on", "info"], root).status).toBe(1);
     expect(run(["checkup", ".", "--fail-on", "bogus"], root).status).not.toBe(0);
   });
+
+  it("init writes starter files that score 100 for every harness, links instead of copying, never overwrites (#80)", () => {
+    const init = (root: string, ...args: string[]) => spawnSync(process.execPath, [bin, "init", ...args], { cwd: root, encoding: "utf8", env: { ...process.env, CTXMEDIC_HOME: home, NO_COLOR: "1" } });
+    const score = (root: string) => {
+      const r = ClinicalReport.parse(JSON.parse(run(["checkup", ".", "--json"], root).stdout));
+      return { score: r.healthScore, findings: r.diagnoses.map((d) => `${d.finding.ruleId}: ${d.finding.message}`) };
+    };
+    const empty = () => {
+      const root = project({});
+      execFileSync("git", ["init", "-q"], { cwd: root });
+      return root;
+    };
+    for (const h of harnesses) {
+      const root = empty();
+      const skill = h.files.skill?.project?.length ? ["--skill", "deploy-preview"] : [];
+      expect(init(root, h.id, ...skill).status, h.id).toBe(0);
+      expect(score(root), h.id).toEqual({ score: 100, findings: [] });
+    }
+    // Several harnesses in one project share one file instead of duplicating it.
+    const root = empty();
+    for (const id of ["codex", "claude-code", "copilot"]) expect(init(root, id).status).toBe(0);
+    expect(fs.readlinkSync(path.join(root, "CLAUDE.md"))).toBe("AGENTS.md");
+    expect(fs.readlinkSync(path.join(root, ".github/copilot-instructions.md"))).toBe("../AGENTS.md");
+    expect(score(root)).toEqual({ score: 100, findings: [] });
+    fs.writeFileSync(path.join(root, "AGENTS.md"), "mine\n");
+    expect(init(root, "codex").stdout).toContain("already exists");
+    expect(fs.readFileSync(path.join(root, "AGENTS.md"), "utf8")).toBe("mine\n");
+    expect(init(root, "nope").status).toBe(2);
+    expect(init(root, "cursor", "--skill", "x").status).toBe(2);
+    expect(init(root, "claude-code", "--skill", "../x").status).toBe(2);
+  }, 60_000);
 
   it("treat --all --dry-run -y leaves files unchanged", () => {
     const root = project({ ".cursorrules": "Use TypeScript strict mode everywhere." });

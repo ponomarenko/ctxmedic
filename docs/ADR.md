@@ -966,3 +966,23 @@ changed AI config files.
   changed-files mode would save nothing worth its code. The recipes filter on
   the staged file names (grep, lefthook `glob`, pre-commit `files`) and pass
   no file names to ctxmedic.
+
+## ADR-053 `ctxmedic init`: starter files that pass every rule, shared by symlink
+#80 gives new projects a healthy start.
+
+- **Templates hold comments, not rules.** The starter instruction file has
+  headings (commands, conventions, before you finish) with HTML comments that
+  say what to write. Example rules would be guesses about a stack ctxmedic does
+  not know, and the stale-reference and off-stack rules would flag them. The
+  `--skill <name>` template is a procedure skill with frontmatter, a "Use when"
+  description, numbered steps, a verify step and a failure section, so the
+  skill rules pass too. Both live in the message catalog (`cli.init`).
+- **One file per project, linked for the other harnesses.** The file is the
+  harness profile's first project instruction path. When another harness's
+  file already exists, `init` writes a relative symlink to it, the same
+  hub-and-spoke fix WARN_DUPLICATE_RULES prescribes, so a project inited for
+  several harnesses still scores 100.
+- **Writes go through `applyFix`,** so `init` gets the root check, a backup
+  and `ctxmedic restore`. It never overwrites: an existing file is reported
+  and left alone. The test inits every harness into an empty git repo and
+  expects a score of 100 with no findings.
