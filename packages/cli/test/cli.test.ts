@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ClinicalReport } from "@ctxmedic/clinical";
 import { RuleInfo } from "@ctxmedic/core";
+import { fixture } from "./statuslineFixture.js";
 
 const pkg = fileURLToPath(new URL("..", import.meta.url));
 const bin = path.join(pkg, "dist/index.js");
@@ -127,6 +128,21 @@ describe("cli", () => {
     expect(cli("explain", "repeated").stderr).toContain("FIN_REPEATED_COMMAND, FIN_REPEATED_FETCH, FIN_REPEATED_READ");
     expect(cli("explain", "xyz").stderr).toContain("List all rules: ctxmedic rules");
   }, 60_000); // one CLI process per rule: ~7 s on CI runners
+
+  it("statusline: the binary answers under 100 ms with a warm cache and reads Claude Code's stdin", () => {
+    const home = fixture();
+    const run = (input = "") => {
+      const start = performance.now();
+      const r = spawnSync(process.execPath, [bin, "statusline"], { cwd: "/", input, encoding: "utf8", env: { ...process.env, CTXMEDIC_HOME: home, NO_COLOR: "1" } });
+      return { ...r, ms: performance.now() - start };
+    };
+    run(); // warm the file cache
+    const best = Math.min(...[1, 2, 3].map(() => run().ms));
+    expect(best).toBeLessThan(100);
+    const r = run(JSON.stringify({ workspace: { current_dir: "/p" } }));
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/^🩺 82 ↑12 · 2 urgent · today \$/);
+  });
 
   it("rules lists every rule with the level and options from the config", () => {
     const config = { rules: { INFO_UNSUPPORTED_SYNTAX: "off", WARN_CONTEXT_BLOAT: ["on", { tokens: 6000 }] } };

@@ -55,9 +55,28 @@ npx ctxmedic checkup
 | `ctxmedic history` | Health Score over time. |
 | `ctxmedic rules [path]` | Every rule with its effective level and the options `ctxmedic.config.json` changed. `--json`. |
 | `ctxmedic explain <RULE> [path]` | One rule in the terminal: why it matters, an example, and its options with effective values. Accepts the id without its prefix (`context_bloat`) and suggests close ids. `--json`. |
+| `ctxmedic statusline` | One short line for your agent's status bar: the last Health Score for this project, its change, urgent findings and today's spend. Reads cached results only, answers in about 25 ms. See [Status line](#status-line). |
 | `ctxmedic ui` | Local Web UI on `127.0.0.1`: dashboard, diagnoses, FinOps, config graph. |
 
 Common options: `--days 30`, `--no-finops`, `--no-global`, `--unlock <rules>` (see [locked rules](docs/rules/WARN_LOCKED_SETTING.md)).
+
+## Status line
+
+`ctxmedic statusline` prints one line, for example `🩺 82 ↑12 · 2 urgent · today $4.50`:
+
+- the Health Score of this project's last checkup, and its change since the checkup before;
+- the number of urgent (🔴) findings, if there are any;
+- today's spend from your session logs.
+
+It scans nothing. It reads `~/.ctxmedic/history.json` and the session-log cache, so the score and the cost of past sessions are as of your last `ctxmedic checkup`. Run a checkup to refresh them.
+
+**Claude Code** runs a command for its status line and pipes the session to it as JSON. ctxmedic uses the session's folder, and swaps the cached cost of the running session for its live cost. Install ctxmedic globally (`npm i -g ctxmedic`): `npx` would add seconds to every refresh. Then add this to `~/.claude/settings.json` or the project's `.claude/settings.json`:
+
+```json
+{ "statusLine": { "type": "command", "command": "ctxmedic statusline" } }
+```
+
+**Anything else that runs a command** works the same way, using the current folder as the project. For example, tmux: `set -g status-right '#(cd #{pane_current_path} && ctxmedic statusline)'`.
 
 ## GitHub Action
 

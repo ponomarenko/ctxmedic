@@ -884,3 +884,32 @@ to version 11.
   distance), or a hint to `ctxmedic rules`, and exit code 2.
 - **Plugin rules** (`--plugins`) are explained from their `meta`. They have
   no docs page here, so the output shows their docs URL.
+
+## ADR-050 `ctxmedic statusline`: a separate light entry that reads cached state only
+`ctxmedic statusline` (#84) prints one line for an agent's status bar. It runs
+on every refresh, and the issue sets a 100 ms budget.
+
+- **No scan, cached state only.** The score, its change and the urgent count
+  come from the project's last visit in `history.json`. Today's spend is the
+  sum of `costUsd` over sessions in the parse cache (`cache.json`) that ended
+  after local midnight. Both are as of the last checkup. Re-parsing logs on
+  each refresh would blow the budget, because the live session's log grows
+  all the time.
+- **Claude Code's stdin.** Claude Code pipes the session as JSON. The project
+  folder comes from `workspace.project_dir` or `current_dir`. The running
+  session's cached cost (keyed by `transcript_path`) is replaced by its live
+  `cost.total_cost_usd`, so the current session is counted once and up to
+  date. Stdin is read when it is not a terminal (`shortcut:` in the code: a
+  harness that leaves the pipe open would block).
+- **A separate entry.** The full CLI takes about 100 ms just to start, because
+  it loads every package. `dist/index.js` is now a small dispatcher:
+  `statusline` dynamically imports its own module (`statusline.ts`, which
+  imports only `node:` modules and picocolors), and any other command imports
+  `main.ts`. tsup splits the chunks, and the statusline answers in about
+  25 ms including Node's start. For the same reason it repeats `stateDir()` in
+  one line and reads JSON without zod. Its strings sit in a small catalog of
+  their own (`statuslineText.ts`), still one entry per language (ADR-015),
+  because the clinical catalog would load every package.
+- **The budget is tested.** A CLI test runs the built binary on a fixture
+  state folder and requires the best of three warm runs to finish under
+  100 ms.
