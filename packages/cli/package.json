@@ -1,6 +1,6 @@
 {
   "name": "ctxmedic",
-  "version": "0.23.0",
+  "version": "0.26.0",
   "description": "The context medic for your AI coding setup: checkup, treat, savings for Claude Code, Cursor, Windsurf, Codex CLI, OpenCode, Cline and Copilot.",
   "type": "module",
   "license": "FSL-1.1-MIT",
@@ -54,10 +54,10 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
-    "@clack/prompts": "^0.9.1",
-    "@hono/node-server": "^2.1.6",
+    "@clack/prompts": "^1.9.0",
+    "@hono/node-server": "^2.1.11",
     "commander": "^12.1.0",
-    "hono": "^4.6.14",
+    "hono": "^4.13.23",
     "js-tiktoken": "^1.0.16",
     "jsonc-parser": "^3.3.1",
     "picocolors": "^1.1.1",

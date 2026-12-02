@@ -79,6 +79,15 @@ const n = (x: unknown) => Number(x ?? 0).toLocaleString("en");
 const usd = (x: unknown) => `$${Number(x ?? 0).toFixed(2)}`;
 const pct = (x: unknown) => `${Math.round(Number(x ?? 0) * 100)}%`;
 
+/** FIN_LARGE_OUTPUT: one prescription per command family. */
+const LARGE_OUTPUT_ACTION: Record<string, string> = {
+  test: "Let the test runner print failures only: a quiet reporter (`vitest --reporter=dot`, `jest --silent`, `pytest -q`, `go test` without `-v`), or pipe through `| tail -n 50`. Tell the agent to do so in its instructions.",
+  install: "Install quietly: `npm install --silent`, `pnpm install --reporter=silent`, `yarn --silent`, `pip install -q`, `cargo build -q`. Progress and the dependency tree are never needed in context.",
+  build: "Show the build's errors, not its progress: a quiet flag (`--silent`, `-q`, `--logLevel error`), or write the log to a file and show its tail (`> build.log 2>&1; tail -n 50 build.log`).",
+  lint: "Report errors only, one per line: `eslint --quiet --format compact`, `ruff check --quiet`, `tsc --noEmit --pretty false`. Fix a long list in batches by file instead of printing all of it.",
+  other: "Write long output to a file and let the agent read the part it needs (`cmd > out.log 2>&1; tail -n 50 out.log`, or `grep` it), instead of printing all of it into context.",
+};
+
 const en: Messages = {
   cards: {
     ERR_BROKEN_LINK: {
@@ -167,11 +176,34 @@ const en: Messages = {
       prognosis: (f) =>
         d(f, "kind") === "overlap"
           ? `Skills ${d(f, "skills")} compete for the same requests: the agent may pick the wrong one, or load both and pay twice.`
-          : `${n(d(f, "tokens"))} tokens enter the context every time this skill loads, most of them unrelated to the request at hand.`,
+          : d(f, "kind") === "descriptions"
+            ? `${n(d(f, "tokens"))} tokens of skill names and descriptions sit in every ${d(f, "harness")} session from the start, whether any of the ${n(d(f, "skills"))} skills is used or not.`
+            : `${n(d(f, "tokens"))} tokens enter the context every time this skill loads, most of them unrelated to the request at hand.`,
       action: (f) =>
         d(f, "kind") === "overlap"
           ? `Merge the two skills, or rewrite their descriptions so each names its own trigger: ${f.files.join(" and ")}.`
-          : `Split ${f.files[0]} under ${n(d(f, "threshold"))} tokens: keep a short summary in SKILL.md and move details into reference files it links to.`,
+          : d(f, "kind") === "descriptions"
+            ? `Bring the total under ${n(d(f, "threshold"))} tokens: remove skills this project never uses and shorten the longest descriptions to one trigger sentence, starting with ${f.files.slice(0, 3).join(", ")}.`
+            : `Split ${f.files[0]} under ${n(d(f, "threshold"))} tokens: keep a short summary in SKILL.md and move details into reference files it links to.`,
+    },
+    INFO_SKILL_STRUCTURE: {
+      name: "Missing Care Plan",
+      prognosis: (f) =>
+        ({
+          "mcp-config": "The skill's tool server loads all of its tool definitions into every session, whether the skill runs or not.",
+          unnumbered: "Without numbered steps the agent may skip or reorder commands, and nobody can tell which step went wrong.",
+          "no-verification": "Nothing tells the agent how to check a step worked, so it moves on after a failure and reports success.",
+          "no-recovery": "When a step fails, the agent improvises: it retries the same command, guesses a fix or gives up.",
+          "retry-only": "Retrying the same command after a failure usually fails the same way and burns tokens until a timeout.",
+        })[d(f, "problem") as string] ?? "",
+      action: (f) =>
+        ({
+          "mcp-config": `Remove the .mcp.json next to ${f.files[0]}; call the tools from a script in the skill, so only the result enters the context.`,
+          unnumbered: `Number the steps in ${f.files[0]}, one objective and one command each.`,
+          "no-verification": `After each command in ${f.files[0]}, say what output or exit code means it worked before the next step.`,
+          "no-recovery": `Add an "Errors" section to ${f.files[0]}: a table of the failures each step can hit and the fix for each.`,
+          "retry-only": `Replace "try again" in ${f.files[0]} with each known failure and its concrete fix.`,
+        })[d(f, "problem") as string] ?? "",
     },
     WARN_TOOLCHAIN_OVERLAP: {
       name: "Double Prescription",
@@ -207,12 +239,45 @@ const en: Messages = {
       action: (f) =>
         `Read once and refer back: give reads a line range (offset and limit), read the symbol instead of the whole file, or turn on a read cache in the harness. Most repeated: ${d(f, "worstFile")} (${n(d(f, "worstRepeats"))} repeats).`,
     },
+    FIN_REPEATED_SKILL: {
+      name: "Relapse",
+      prognosis: (f) =>
+        `${n(d(f, "repeats"))} skill loads put instructions the agent already had into context again: ${n(d(f, "wastedTokens"))} tokens, then carried on every later step (${n(d(f, "carriedTokens"))} token-steps in ${d(f, "days")} days).`,
+      action: (f) =>
+        `Load each skill once per session: avoid re-running its slash command in loops, and start the skill with a short summary so a reload costs little. Most reloaded: ${d(f, "worstSkill")} (${n(d(f, "worstRepeats"))} repeats).`,
+    },
+    FIN_UNUSED_SKILL: {
+      name: "Vestigial Organ",
+      prognosis: (f) =>
+        `${n(d(f, "descriptionTokens"))} tokens of skill names and descriptions ride in every request, and in ${d(f, "days")} days of ${d(f, "harness")} sessions the agent never loaded ${d(f, "skills")}.`,
+      action: (f) => `Delete the skills this project no longer needs, or move them out of the skill folder until it does: ${f.files.join(", ")}.`,
+    },
+    FIN_COSTLY_SKILL: {
+      name: "Hyperactive Gland",
+      prognosis: (f) =>
+        `Each use of "${d(f, "skill")}" costs about ${d(f, "meanUsd")} USD, ${d(f, "ratio")}x the median of your skills (${d(f, "medianUsd")} USD), over ${n(d(f, "calls"))} uses. The cost covers the whole turn the skill ran in, so the saving is an estimate.`,
+      action: (f) =>
+        `Rewrite ${f.files[0] ?? `the skill "${d(f, "skill")}"`}: move deterministic steps into a script that returns only the result, hand heavy work to a cheaper subagent that returns a short summary, and load details from reference files on demand. Check its INFO_SKILL_STRUCTURE and WARN_SKILL_BUDGET findings first.`,
+    },
     FIN_REPEATED_COMMAND: {
       name: "Checking Compulsion",
       prognosis: (f) =>
         `\`${d(f, "command")}\` ran ${n(d(f, "count"))} times in a row with no file changed in between. Each run returns output the agent already has: ${n(d(f, "wastedTokens"))} tokens again, carried on every later step.`,
       action: (f) =>
         `Run it once and keep the result: pipe long output through \`| tail -n 50\`, save it to a file the agent can read in parts, or tell the agent in its instructions to re-run \`${d(f, "command")}\` only after a change.`,
+    },
+    FIN_COMPACTION_REREAD: {
+      name: "Retrograde Amnesia",
+      prognosis: (f) =>
+        `After ${n(d(f, "compactions"))} compaction(s) the agent read ${n(d(f, "rereads"))} file(s) again that it had read before: ${n(d(f, "tokens"))} tokens the summary did not keep, paid for a second time and carried until the next compaction.`,
+      action: (f) =>
+        `Keep sessions short enough not to compact, or start a new one from a hand-off note. If you compact, ask the summary to keep the files read and edited and what they contain (for example \`/compact keep the list of files and their key facts\`). Most re-read: ${d(f, "worstFile")} (${n(d(f, "worstRereads"))} times).`,
+    },
+    FIN_LARGE_OUTPUT: {
+      name: "Logorrhea",
+      prognosis: (f) =>
+        `${n(d(f, "results"))} ${d(f, "family")} output(s) put ${n(d(f, "tokens"))} tokens into context, ${n(d(f, "excessTokens"))} of them beyond what a trimmed output keeps. They stay there until compaction (${n(d(f, "carriedTokens"))} token-steps in ${d(f, "days")} days). Largest: ${n(d(f, "maxTokens"))} tokens from \`${d(f, "command")}\`.`,
+      action: (f) => LARGE_OUTPUT_ACTION[String(d(f, "family"))] ?? LARGE_OUTPUT_ACTION.other!,
     },
     FIN_BLOAT_IGNORE: {
       name: "Indexing Bloat",

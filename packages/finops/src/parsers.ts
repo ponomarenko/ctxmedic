@@ -4,7 +4,9 @@ import readline from "node:readline";
 import { countTokens } from "@ctxmedic/core";
 import { costOf } from "./pricing.js";
 import { CommandTracker, type CommandRuns } from "./commands.js";
-import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads } from "./reads.js";
+import { OutputTracker, type LargeOutputs } from "./outputs.js";
+import { patchedFiles, ReadTracker, resultText, shellRead, type FileReads, type LostReads } from "./reads.js";
+import { SkillTracker, type SkillUse } from "./skills.js";
 
 export interface Usage {
   steps: number;
@@ -32,17 +34,32 @@ export interface SessionStats {
   heavyExcessTokens: number;
   /** Files read again while unchanged (FIN_REPEATED_READ); aggregates only, no tool inputs or outputs. */
   reads: FileReads[];
+  /** Files read again after compaction (FIN_COMPACTION_REREAD); aggregates only. */
+  rereads: LostReads[];
   /** Shell commands run again with nothing changed in between (FIN_REPEATED_COMMAND); aggregates only. */
   commands: CommandRuns[];
+  /** Large shell outputs per command family (FIN_LARGE_OUTPUT); sizes only. */
+  outputs: LargeOutputs[];
+  /** Skill loads and cost windows (FIN_*_SKILL, ADR-043); aggregates only. */
+  skills: SkillUse[];
+  /** Working directory the session ran in, from the log. */
+  cwd?: string;
 }
 
 export const SNOWBALL_CONTEXT = 100_000;
 export const HEALTHY_CONTEXT = 40_000;
 
 const MCP = /^mcp__(.+?)(?:__|$)/;
+const SKILL_FILE = /(^|[/\\])SKILL\.md$/;
+const SKILL_BODY = /^Base directory for this skill:/;
+const SLASH = /<command-name>\/([^<\s]+)<\/command-name>/;
+
+/** Text of a user line's content (string or text blocks). */
+const userText = (content: unknown): string =>
+  typeof content === "string" ? content : Array.isArray(content) ? content.map((c: any) => (c?.type === "text" ? String(c.text ?? "") : "")).join("") : "";
 
 function blank(file: string, harness: SessionStats["harness"]): SessionStats {
-  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], commands: [] };
+  return { file, harness, steps: 0, models: {}, mcpCalls: {}, mcpSchemaTokens: {}, compactions: 0, maxContext: 0, heavySteps: 0, heavyExcessTokens: 0, reads: [], rereads: [], commands: [], outputs: [], skills: [] };
 }
 
 function addStep(s: SessionStats, model: string, u: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number }) {
@@ -94,17 +111,48 @@ const stamp = (s: SessionStats, ts: unknown) => {
 export async function parseClaude(file: string): Promise<SessionStats> {
   const s = blank(file, "claude-code");
   const steps = new Map<string, { model: string; usage: any }>();
+  const stepIndex = new Map<string, number>();
+  /** Read calls of SKILL.md files: their result is the skill body. */
+  const skillReads = new Set<string>();
   const reads = new ReadTracker();
   const cmds = new CommandTracker();
+  const outs = new OutputTracker();
+  const skills = new SkillTracker();
+  let slash: { name: string; step: number } | undefined;
+  let slashes = 0;
   for await (const l of lines(file)) {
     stamp(s, l.timestamp);
-    if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary) s.compactions++, reads.compacted();
+    if (typeof l.cwd === "string") s.cwd ??= l.cwd;
+    if ((l.type === "system" && l.subtype === "compact_boundary") || l.isCompactSummary)
+      s.compactions++, reads.compacted(steps.size), outs.compacted(steps.size), skills.compacted(steps.size);
+    if (l.type === "user" && !l.isCompactSummary) {
+      const content = l.message?.content;
+      const text = userText(content);
+      if (l.isMeta) {
+        // A skill body: tied to its Skill call, or to the slash command just before it.
+        if (SKILL_BODY.test(text)) {
+          if (typeof l.sourceToolUseID === "string") skills.body(l.sourceToolUseID, text, steps.size);
+          else if (slash) {
+            const id = `slash-${slashes++}`;
+            skills.call(id, slash.name, slash.step), skills.body(id, text, steps.size);
+          }
+        }
+        slash = undefined;
+      } else if (!(Array.isArray(content) && content.some((c: any) => c?.type === "tool_result"))) {
+        // A real prompt (typed text or a slash command) ends the open skill windows.
+        skills.prompt(steps.size);
+        const m = SLASH.exec(text);
+        slash = m ? { name: m[1]!, step: steps.size } : undefined;
+      }
+    }
     if (l.type === "user" && Array.isArray(l.message?.content))
       for (const c of l.message.content)
         if (c?.type === "tool_result") {
           const text = resultText(c.content);
+          if (c.is_error !== true && skillReads.delete(c.tool_use_id)) skills.body(c.tool_use_id, text, steps.size);
           reads.result(c.tool_use_id, text, steps.size, c.is_error === true);
           cmds.result(c.tool_use_id, text, steps.size);
+          outs.result(c.tool_use_id, text, steps.size);
         }
     // The request shape lists the tool definitions sent with every request.
     if (l.type === "api-request-shape" && Array.isArray(l.shape?.tools)) {
@@ -119,26 +167,42 @@ export async function parseClaude(file: string): Promise<SessionStats> {
     const msg = l.message;
     if (msg.model === "<synthetic>") continue;
     // One API response is logged as several lines (one per content block) sharing message.id.
-    steps.set(msg.id ?? l.uuid, { model: msg.model ?? "unknown", usage: msg.usage });
+    const key = msg.id ?? l.uuid;
+    if (!steps.has(key)) stepIndex.set(key, steps.size);
+    steps.set(key, { model: msg.model ?? "unknown", usage: msg.usage });
     for (const c of Array.isArray(msg.content) ? msg.content : []) {
       if (c?.type !== "tool_use") continue;
       mcp(s, c.name);
       const input = c.input ?? {};
-      if (c.name === "Read" && typeof input.file_path === "string") reads.readCall(c.id, input.file_path, `${input.offset ?? ""}:${input.limit ?? ""}`);
-      else if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(c.name)) reads.changed(input.file_path ?? input.notebook_path), cmds.changed();
-      else if (c.name === "Bash" && typeof input.command === "string") cmds.call(c.id, input.command);
+      const at = stepIndex.get(key)!;
+      if (c.name === "Skill" && typeof input.skill === "string") skills.call(c.id, input.skill, at);
+      // A SKILL.md read is a skill load (FIN_REPEATED_SKILL), not a file read (FIN_REPEATED_READ).
+      else if (c.name === "Read" && typeof input.file_path === "string" && SKILL_FILE.test(input.file_path)) skills.call(c.id, input.file_path, at, true), skillReads.add(c.id);
+      else if (c.name === "Read" && typeof input.file_path === "string") reads.readCall(c.id, input.file_path, `${input.offset ?? ""}:${input.limit ?? ""}`);
+      else if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(c.name)) {
+        const edited = input.file_path ?? input.notebook_path;
+        reads.changed(edited), cmds.changed();
+        if (typeof edited === "string" && SKILL_FILE.test(edited)) skills.changed(edited);
+      }
+      else if (c.name === "Bash" && typeof input.command === "string") cmds.call(c.id, input.command), outs.call(c.id, input.command);
     }
   }
-  s.reads = reads.finish(steps.size);
+  ({ reads: s.reads, rereads: s.rereads } = reads.finish(steps.size));
   s.commands = cmds.finish(steps.size);
-  for (const { model, usage: u } of steps.values())
-    addStep(s, model, {
+  s.outputs = outs.finish(steps.size);
+  const costs: number[] = [];
+  for (const { model, usage: u } of steps.values()) {
+    const usage = {
       input: u.input_tokens ?? 0,
       output: u.output_tokens ?? 0,
       cacheRead: u.cache_read_input_tokens ?? 0,
       cacheWrite: u.cache_creation_input_tokens ?? 0,
       cacheWrite1h: u.cache_creation?.ephemeral_1h_input_tokens ?? 0,
-    });
+    };
+    addStep(s, model, usage);
+    costs.push(costOf(model, usage));
+  }
+  s.skills = skills.finish(costs);
   return s;
 }
 
@@ -149,12 +213,18 @@ export async function parseCodex(file: string): Promise<SessionStats> {
   let lastTotal = -1;
   const reads = new ReadTracker();
   const cmds = new CommandTracker();
+  const outs = new OutputTracker();
+  const skills = new SkillTracker();
+  const costs: number[] = [];
   for await (const l of lines(file)) {
     stamp(s, l.timestamp);
     const p = l.payload ?? {};
-    if (l.type === "response_item") codexTools(reads, cmds, p, s.steps);
+    if ((l.type === "session_meta" || l.type === "turn_context") && typeof p.cwd === "string") s.cwd ??= p.cwd;
+    // Each user turn starts with a turn_context line: it ends the open skill windows.
+    if (l.type === "turn_context") skills.prompt(s.steps);
+    if (l.type === "response_item") codexTools(reads, cmds, outs, skills, p, s.steps);
     if (l.type === "turn_context" && typeof p.model === "string") model = p.model;
-    else if (l.type === "compacted") s.compactions++, reads.compacted();
+    else if (l.type === "compacted") s.compactions++, reads.compacted(s.steps), outs.compacted(s.steps), skills.compacted(s.steps);
     else if (l.type === "response_item" && p.type === "additional_tools" && Array.isArray(p.tools))
       // Each MCP server is one `mcp__<server>` namespace holding its tool definitions.
       schemas(s, Object.fromEntries(p.tools.flatMap((ns: any) => (ns?.type === "namespace" && server(ns.name) ? [[server(ns.name)!, ns.tools ?? []]] : []))));
@@ -167,11 +237,15 @@ export async function parseCodex(file: string): Promise<SessionStats> {
       const cached = u.cached_input_tokens ?? 0;
       const write = u.cache_write_input_tokens ?? 0;
       // OpenAI input_tokens include the cached part.
-      addStep(s, model, { input: Math.max(0, (u.input_tokens ?? 0) - cached - write), output: u.output_tokens ?? 0, cacheRead: cached, cacheWrite: write });
+      const usage = { input: Math.max(0, (u.input_tokens ?? 0) - cached - write), output: u.output_tokens ?? 0, cacheRead: cached, cacheWrite: write };
+      addStep(s, model, usage);
+      costs.push(costOf(model, usage));
     }
   }
-  s.reads = reads.finish(s.steps);
+  s.skills = skills.finish(costs);
+  ({ reads: s.reads, rereads: s.rereads } = reads.finish(s.steps));
   s.commands = cmds.finish(s.steps);
+  s.outputs = outs.finish(s.steps);
   return s;
 }
 
@@ -179,14 +253,16 @@ export async function parseCodex(file: string): Promise<SessionStats> {
  * Codex tool calls: it reads files through the shell (`cat`, `sed -n`, `nl -ba`), runs commands with `shell` or
  * `exec_command`, and changes files with `apply_patch`.
  */
-function codexTools(reads: ReadTracker, cmds: CommandTracker, p: any, step: number) {
+function codexTools(reads: ReadTracker, cmds: CommandTracker, outs: OutputTracker, skills: SkillTracker, p: any, step: number) {
   if (p.type === "function_call_output" || p.type === "custom_tool_call_output") {
     const text = resultText(p.output);
+    skills.body(p.call_id, text, step);
     reads.result(p.call_id, text, step);
+    outs.result(p.call_id, text, step);
     return cmds.result(p.call_id, text, step);
   }
   const patched = (files: string[]) => {
-    for (const f of files) reads.changed(f);
+    for (const f of files) reads.changed(f), SKILL_FILE.test(f) && skills.changed(f);
     cmds.changed();
   };
   if (p.type === "custom_tool_call" && p.name === "apply_patch") return patched(patchedFiles(String(p.input ?? "")));
@@ -204,9 +280,12 @@ function codexTools(reads: ReadTracker, cmds: CommandTracker, p: any, step: numb
   if (!script.trim()) return;
   if (script.trimStart().startsWith("apply_patch")) return patched(patchedFiles(script, args.workdir));
   const read = shellRead(script, args.workdir);
-  if (read) reads.readCall(p.call_id, read.path, read.range);
+  // A SKILL.md read is a skill load (FIN_REPEATED_SKILL), not a file read (FIN_REPEATED_READ).
+  // shortcut: a partial read (sed -n 1,80p) counts as a full load; split by range if fixtures show inflated costs.
+  if (read && SKILL_FILE.test(read.path)) skills.call(p.call_id, read.path, step, true);
+  else if (read) reads.readCall(p.call_id, read.path, read.range);
   // A file read is FIN_REPEATED_READ's; every other command is tracked here.
-  else cmds.call(p.call_id, script);
+  else cmds.call(p.call_id, script), outs.call(p.call_id, script);
 }
 
 /** Cursor agent transcripts carry no token usage: steps and tool calls only (best effort). */
