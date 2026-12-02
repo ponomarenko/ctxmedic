@@ -260,3 +260,46 @@ describe("FIN_COSTLY_SKILL", () => {
     expect(costlySkill.check(input(split), opts)).toHaveLength(1);
   });
 });
+
+// ---- Final review fixes ----
+describe("skills being written", () => {
+  it("Claude: reading, editing and reading a SKILL.md is authoring, not a load", async () => {
+    step = 0;
+    const file = "/p/.claude/skills/deploy/SKILL.md";
+    const edit = assistant([{ type: "tool_use", id: "e1", name: "Edit", input: { file_path: file, old_string: "a", new_string: "b" } }]);
+    const s = await parse([prompt("go"), ...read("r1", file), edit, ...read("r2", file), assistant()]);
+    expect(s.skills).toEqual([]);
+  });
+
+  it("Codex: an apply_patch of a SKILL.md makes its reads authoring", async () => {
+    step = 0;
+    const call = (id: string, cmd: string) => ({ timestamp: ts(), type: "response_item", payload: { type: "function_call", name: "exec_command", call_id: id, arguments: JSON.stringify({ cmd, workdir: "/p" }) } });
+    const out = (id: string) => ({ timestamp: ts(), type: "response_item", payload: { type: "function_call_output", call_id: id, output: JSON.stringify({ output: SECRET }) } });
+    const tokens = (n: number) => ({ timestamp: ts(), type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { total_tokens: n }, last_token_usage: { input_tokens: 30_000, cached_input_tokens: 28_000, output_tokens: 5 } } } });
+    const patch = { timestamp: ts(), type: "response_item", payload: { type: "custom_tool_call", name: "apply_patch", call_id: "p", input: "*** Begin Patch\n*** Update File: /p/skills/deploy/SKILL.md\n*** End Patch" } };
+    const s = await parseCodex(write(fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-codex-edit-")), [
+      { type: "turn_context", payload: { model: "gpt-5", cwd: "/p" } },
+      call("a", "cat skills/deploy/SKILL.md"), out("a"), tokens(1), patch, call("b", "cat skills/deploy/SKILL.md"), out("b"), tokens(2),
+    ]));
+    expect(s.skills).toEqual([]);
+  });
+
+  it("still counts Skill tool loads of a skill whose file was edited", async () => {
+    step = 0;
+    const file = "/x/deploy/SKILL.md";
+    const edit = assistant([{ type: "tool_use", id: "e1", name: "Write", input: { file_path: file, content: "x" } }]);
+    const s = await parse([prompt("go"), edit, ...skillCall("k1", "deploy"), assistant()]);
+    expect(s.skills[0]).toMatchObject({ name: "deploy", loads: 1 });
+  });
+});
+
+describe("FIN_UNUSED_SKILL: folder and frontmatter names", () => {
+  it("matches a load recorded under the folder name of a skill with another frontmatter name", () => {
+    const f: ScannedFile = {
+      path: "/r/.claude/skills/pdf-tools/SKILL.md", rel: ".claude/skills/pdf-tools/SKILL.md", scope: "project", role: "skill", harnesses: ["claude-code"],
+      isSymlink: false, broken: false, loop: false, text: "---\nname: pdf\ndescription: Reads PDFs. Use when asked about a PDF.\n---\n", tokens: 10,
+    };
+    expect(unusedSkill.check(input([stats([{ name: "pdf-tools" }], { steps: 100_000 })], [f]), {})).toEqual([]);
+    expect(unusedSkill.check(input([stats([{ name: "pdf" }], { steps: 100_000 })], [f]), {})).toEqual([]);
+  });
+});

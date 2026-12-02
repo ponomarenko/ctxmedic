@@ -21,6 +21,8 @@ ctxmedic reads your local session logs and follows every skill load in a session
 - **Claude Code:** the `Skill` tool (a body that arrives after the call; "already loaded above" is not a load), slash commands followed by a skill body, and `Read` of a `SKILL.md`.
 - **Codex:** shell reads of a `SKILL.md` (`cat`, `sed -n`, ...). The skill is the folder's name.
 
+A session that edits a `SKILL.md` is writing that skill: its reads of the file there are not loads. Loads through the `Skill` tool still count.
+
 A load is a **repeat** when the same skill was loaded before in the session and no compaction happened in between. A body the harness puts back after compaction is not a repeat: the user cannot avoid it.
 
 For each repeat the detector counts the body tokens (wasted) and those tokens times the steps they stay in context, until the next compaction or the end of the session (carried), and prices them like [`FIN_REPEATED_READ`](FIN_REPEATED_READ.md): a cache write of the wasted tokens plus cache reads of the carried ones, scaled to a month. One finding sums the period and names the most reloaded skill.

@@ -366,7 +366,7 @@ export const unusedSkill = detector("FIN_UNUSED_SKILL", ({ sessions, days, files
       // shortcut: only harnesses whose profile lists skill paths (Claude Code) have scanned skills; Codex needs its paths in the profile first.
       const hs = sessions.filter((s) => s.harness === hid && (f.scope === "global" || inProject(s, root)));
       if (!hs.length) continue; // no evidence
-      if (hs.some((s) => (s.skills ?? []).some((k) => k.name === name))) continue;
+      if (hs.some((s) => (s.skills ?? []).some((k) => isSkill(f, k.name)))) continue;
       const list = byHarness.get(hid) ?? [];
       list.push({ rel: f.rel, name, tokens: countTokens(`${data?.name ?? ""} ${data?.description ?? ""}`), steps: hs.reduce((n, s) => n + s.steps, 0), model: dominant(hs) ?? "claude-sonnet-5-5" });
       byHarness.set(hid, list);
@@ -393,6 +393,8 @@ const scannedName = (f: ScannedFile) => {
   const { data } = parseFrontmatter(f.text ?? "");
   return typeof data?.name === "string" ? data.name : skillName(f.path);
 };
+/** A load matches a scanned skill by its name, or by its folder (a SKILL.md read only knows the folder). */
+const isSkill = (f: ScannedFile, name: string) => name === scannedName(f) || name === skillName(f.path);
 
 export const costlySkill = detector("FIN_COSTLY_SKILL", ({ sessions, days, files }, { ratio, minCalls, minSkills }) => {
   const windows = new Map<string, number[]>();
@@ -412,7 +414,7 @@ export const costlySkill = detector("FIN_COSTLY_SKILL", ({ sessions, days, files
     .map((m) => {
       // Estimate: the calls priced at the median instead of their own mean.
       const usd = monthly((m.mean - median) * m.calls, days);
-      const file = files.find((f) => f.role === "skill" && f.text && scannedName(f) === m.name);
+      const file = files.find((f) => f.role === "skill" && f.text && isSkill(f, m.name));
       const times = m.mean / median;
       return {
         ruleId: "FIN_COSTLY_SKILL" as const,

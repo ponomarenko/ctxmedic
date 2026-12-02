@@ -718,6 +718,10 @@ body tokens and one cost per invocation. The parse cache went to version 8.
 - **`SKILL.md` reads belong to the skill tracker.** `ReadTracker` skips them,
   so `FIN_REPEATED_READ` no longer reports them; otherwise the same reload
   would be reported twice. A partial read counts as a load (`shortcut:`).
+  Once a session edits a `SKILL.md` (`Edit`, `Write`, `apply_patch`), its
+  reads of that skill are authoring, not use: they are no loads and open no
+  windows, so a skill being written is never "repeated" or "costly". Loads
+  through the `Skill` tool still count.
 - **Cost window.** The cost of the steps from the call through the step
   before the next user prompt (Claude: a `user` line that is not `isMeta` and
   holds no tool result; Codex: a `turn_context` line), or the session end. It

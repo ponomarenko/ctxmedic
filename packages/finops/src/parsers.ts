@@ -177,9 +177,13 @@ export async function parseClaude(file: string): Promise<SessionStats> {
       const at = stepIndex.get(key)!;
       if (c.name === "Skill" && typeof input.skill === "string") skills.call(c.id, input.skill, at);
       // A SKILL.md read is a skill load (FIN_REPEATED_SKILL), not a file read (FIN_REPEATED_READ).
-      else if (c.name === "Read" && typeof input.file_path === "string" && SKILL_FILE.test(input.file_path)) skills.call(c.id, input.file_path, at), skillReads.add(c.id);
+      else if (c.name === "Read" && typeof input.file_path === "string" && SKILL_FILE.test(input.file_path)) skills.call(c.id, input.file_path, at, true), skillReads.add(c.id);
       else if (c.name === "Read" && typeof input.file_path === "string") reads.readCall(c.id, input.file_path, `${input.offset ?? ""}:${input.limit ?? ""}`);
-      else if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(c.name)) reads.changed(input.file_path ?? input.notebook_path), cmds.changed();
+      else if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(c.name)) {
+        const edited = input.file_path ?? input.notebook_path;
+        reads.changed(edited), cmds.changed();
+        if (typeof edited === "string" && SKILL_FILE.test(edited)) skills.changed(edited);
+      }
       else if (c.name === "Bash" && typeof input.command === "string") cmds.call(c.id, input.command), outs.call(c.id, input.command);
     }
   }
@@ -258,7 +262,7 @@ function codexTools(reads: ReadTracker, cmds: CommandTracker, outs: OutputTracke
     return cmds.result(p.call_id, text, step);
   }
   const patched = (files: string[]) => {
-    for (const f of files) reads.changed(f);
+    for (const f of files) reads.changed(f), SKILL_FILE.test(f) && skills.changed(f);
     cmds.changed();
   };
   if (p.type === "custom_tool_call" && p.name === "apply_patch") return patched(patchedFiles(String(p.input ?? "")));
@@ -278,7 +282,7 @@ function codexTools(reads: ReadTracker, cmds: CommandTracker, outs: OutputTracke
   const read = shellRead(script, args.workdir);
   // A SKILL.md read is a skill load (FIN_REPEATED_SKILL), not a file read (FIN_REPEATED_READ).
   // shortcut: a partial read (sed -n 1,80p) counts as a full load; split by range if fixtures show inflated costs.
-  if (read && SKILL_FILE.test(read.path)) skills.call(p.call_id, read.path, step);
+  if (read && SKILL_FILE.test(read.path)) skills.call(p.call_id, read.path, step, true);
   else if (read) reads.readCall(p.call_id, read.path, read.range);
   // A file read is FIN_REPEATED_READ's; every other command is tracked here.
   else cmds.call(p.call_id, script), outs.call(p.call_id, script);

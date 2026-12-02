@@ -29,34 +29,33 @@ export const skillName = (raw: string): string =>
 interface Call {
   name: string;
   step: number;
-  loaded: boolean;
+  /** A read of the SKILL.md file, not the harness loading the skill. */
+  viaRead: boolean;
+  load?: { copy: Copy; step: number };
 }
 
 export class SkillTracker {
   private calls = new Map<string, Call>();
   private prompts: number[] = [];
   private context = new ContextWindow();
-  private skills = new Map<string, { loads: number; bodyTokens: number; epochs: Set<number>; repeats: Copy[]; windows: number[] }>();
+  /** Skills whose SKILL.md was edited in the session: their file reads are authoring, not use. */
+  private edited = new Set<string>();
 
-  /** An invocation made at step index `step` (Skill tool call, slash command or SKILL.md read). */
-  call(id: string, raw: string, step: number) {
-    this.calls.set(id, { name: skillName(raw), step, loaded: false });
+  /** An invocation made at step index `step`: a Skill tool call or slash command, or a SKILL.md read (`viaRead`). */
+  call(id: string, raw: string, step: number, viaRead = false) {
+    this.calls.set(id, { name: skillName(raw), step, viaRead });
   }
 
   /** The body for invocation `id` arrived. Only a body counts as a load; the text is measured, then dropped. */
   body(id: string, text: string, step: number) {
     const c = this.calls.get(id);
-    if (!c || c.loaded) return;
-    c.loaded = true;
-    const tokens = countTokens(text);
-    const s = this.skills.get(c.name) ?? { loads: 0, bodyTokens: 0, epochs: new Set<number>(), repeats: [], windows: [] };
-    const copy = this.context.copy(tokens, step);
-    if (s.epochs.has(copy.epoch)) s.repeats.push(copy);
-    s.epochs.add(copy.epoch);
-    s.loads++;
-    s.bodyTokens = Math.max(s.bodyTokens, tokens);
-    s.windows.push(c.step);
-    this.skills.set(c.name, s);
+    if (!c || c.load) return;
+    c.load = { copy: this.context.copy(countTokens(text), step), step: c.step };
+  }
+
+  /** A SKILL.md was edited: someone is writing that skill, so its reads in this session are not loads. */
+  changed(file: string) {
+    this.edited.add(skillName(file));
   }
 
   /** A real user prompt at step index `step`: windows opened before it end here. */
@@ -74,10 +73,20 @@ export class SkillTracker {
       const to = this.prompts.find((p) => p > from) ?? total;
       return stepCostsUsd.slice(from, to).reduce((n, c) => n + c, 0);
     };
-    // Calls that never loaded a body still name the skill (an "already loaded" call), with no window.
-    for (const c of this.calls.values())
-      if (!this.skills.has(c.name)) this.skills.set(c.name, { loads: 0, bodyTokens: 0, epochs: new Set(), repeats: [], windows: [] });
-    return [...this.skills]
+    const skills = new Map<string, { loads: number; bodyTokens: number; epochs: Set<number>; repeats: Copy[]; windows: number[] }>();
+    for (const c of this.calls.values()) {
+      if (c.viaRead && this.edited.has(c.name)) continue; // authoring the skill, not using it
+      const s = skills.get(c.name) ?? { loads: 0, bodyTokens: 0, epochs: new Set<number>(), repeats: [], windows: [] };
+      skills.set(c.name, s); // a call without a body ("already loaded") still names the skill, with no window
+      if (!c.load) continue;
+      const { copy } = c.load;
+      if (s.epochs.has(copy.epoch)) s.repeats.push(copy);
+      s.epochs.add(copy.epoch);
+      s.loads++;
+      s.bodyTokens = Math.max(s.bodyTokens, copy.tokens);
+      s.windows.push(c.load.step);
+    }
+    return [...skills]
       .map(([name, s]) => ({
         name,
         loads: s.loads,
