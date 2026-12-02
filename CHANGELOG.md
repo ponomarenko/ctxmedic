@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.26.0](https://github.com/ponomarenko/ctxmedic/compare/v0.25.1...v0.26.0) (2026-12-02)
+
+
+### Features
+
+* **core:** INFO_SKILL_STRUCTURE flags procedure skills without steps, checks or recovery ([#157](https://github.com/ponomarenko/ctxmedic/issues/157)) ([b204b2a](https://github.com/ponomarenko/ctxmedic/commit/b204b2a0548d2adf5d2e7fa6f01a9ca53b4e233c))
+* **core:** WARN_SKILL_BUDGET flags skill descriptions that add up past a budget ([#155](https://github.com/ponomarenko/ctxmedic/issues/155)) ([bfbfa18](https://github.com/ponomarenko/ctxmedic/commit/bfbfa18554ab2138cefc26749111fc2c1131eb09))
+* **finops:** skill usage from session logs (FIN_COSTLY_SKILL, FIN_UNUSED_SKILL, FIN_REPEATED_SKILL) ([#159](https://github.com/ponomarenko/ctxmedic/issues/159)) ([06bf4ba](https://github.com/ponomarenko/ctxmedic/commit/06bf4ba02f1f4dc3d6aad24eb7fcee641bff9817))
+
+
+### Bug Fixes
+
+* **core:** dedupe symlinked files under a symlinked root (macOS /var) ([#158](https://github.com/ponomarenko/ctxmedic/issues/158)) ([573fb19](https://github.com/ponomarenko/ctxmedic/commit/573fb19e43235e313ef679e135d7c95ed1c9e207))
+
 ## [0.25.1](https://github.com/ponomarenko/ctxmedic/compare/v0.25.0...v0.25.1) (2026-12-02)
 
 
