@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.29.0](https://github.com/ponomarenko/ctxmedic/compare/v0.28.0...v0.29.0) (2026-12-03)
+
+
+### Features
+
+* **cli:** ctxmedic history shows score and cost trends with sparklines ([#180](https://github.com/ponomarenko/ctxmedic/issues/180)) ([0b9975f](https://github.com/ponomarenko/ctxmedic/commit/0b9975f649156788fb5cf75353e218e81e69cb2c))
+* **cli:** programmatic API: import { checkup, examine } from "ctxmedic" ([#178](https://github.com/ponomarenko/ctxmedic/issues/178)) ([5e40790](https://github.com/ponomarenko/ctxmedic/commit/5e407907827b840d698bc46db0261e0a859584a6))
+
 ## [0.28.0](https://github.com/ponomarenko/ctxmedic/compare/v0.27.0...v0.28.0) (2026-12-02)
 
 
