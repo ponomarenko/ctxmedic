@@ -1,0 +1,14 @@
+[1m/work/api[22m  [2mdefault scan[22m
+  Score  [32m▅▆▆▇█[39m  58 → [1m94[22m ([32m+36[39m)
+  Cost   █▇▆▄▁  $64.20 → [1m$41.30[22m/mo ([32m-$22.90[39m)
+  Latest 🔴0 🟡1 🟢2   [32mcould save $4.10/mo[39m[2m   5 visits, 2026-11-01 to 2026-11-07[22m
+
+[1m/work/web[22m  [33m--no-global --no-finops[39m
+  Score  [33m▆    [39m  72 → [1m72[22m
+  Cost   [2mno session logs analyzed[22m
+  Latest 🔴0 🟡2 🟢1[2m   1 visit, 2026-11-06[22m
+
+[1m/work/api[22m  [33m--no-finops[39m
+  Score  [32m█    [39m  100 → [1m100[22m
+  Cost   [2mno session logs analyzed[22m
+  Latest 🔴0 🟡0 🟢0[2m   1 visit, 2026-11-03[22m

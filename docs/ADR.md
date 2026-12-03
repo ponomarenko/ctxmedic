@@ -1051,3 +1051,28 @@ package.
   declaration builds slowed the CLI tests past their timeouts on CI.
 - **Stability:** semver applies from 1.0; until then a minor release may change
   the API and the changelog says so.
+
+## ADR-056 `ctxmedic history`: one trend per project and scan options
+#85 turns `ctxmedic history` from a list of visits into trends in the
+terminal; `--list` keeps the old one line per visit.
+
+- **One trend per project and scan options.** Visits are grouped by root and by
+  the `ScanSettings` that change a score (ADR-017; `days` only with session
+  logs), newest group first. A `--no-finops` run is its own trend, never a jump
+  in the main one.
+- **Three lines per trend.** Score: a sparkline of the last 30 visits on a fixed
+  0-100 scale, so a flat 95 reads high, colored by the latest score, with first
+  → last and the change. Cost: the monthly run rate on the series' own range,
+  where only the shape matters, with first → last; "no session logs analyzed"
+  when no visit has one. Latest: severity counts, possible savings, visit count
+  and date range. Sparklines are as wide as the longest trend needs.
+- **Plain-text fallback.** Block characters and emoji give way to
+  `_.-:=+*#`, `->` and words (`critical 0  warning 1  info 2`) with `--ascii`,
+  `CTXMEDIC_ASCII=1`, a C or POSIX locale, the Linux console, or a Windows
+  console that is not Windows Terminal or an editor's terminal
+  (`supportsUnicode`). Color comes from picocolors (`NO_COLOR`, no TTY) through
+  `createColors`, so tests pass both modes explicitly.
+- **Texts in the catalog** (`cli.history`), like every user-facing string.
+- **Tested by snapshots** of a fixture history in three modes (Unicode with
+  color, Unicode without, plain ASCII) and by checks that the plain mode is
+  printable ASCII and that incomparable visits stay apart.

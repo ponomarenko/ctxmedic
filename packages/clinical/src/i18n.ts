@@ -65,6 +65,18 @@ export interface Messages {
       listAll: string;
       ambiguous: (id: string, ids: string) => string;
     };
+    /** `ctxmedic history`: trends per project and scan settings (#85, ADR-056). */
+    history: {
+      none: string;
+      score: string;
+      cost: string;
+      latest: string;
+      defaultScan: string;
+      visits: (n: number, from: string, to: string) => string;
+      noCost: string;
+      saves: (usd: string) => string;
+      severity: Record<"resuscitation" | "therapy" | "preventive", string>;
+    };
     init: {
       /** Starter instruction file: every rule passes on it (#80, ADR-053). */
       instructions: string;
@@ -484,6 +496,17 @@ const en: Messages = {
       didYouMean: (ids) => `Did you mean: ${ids}?`,
       listAll: "List all rules: ctxmedic rules",
       ambiguous: (id, ids) => `${id} matches several rules: ${ids}. Give the full id.`,
+    },
+    history: {
+      none: "No visits yet. Run `ctxmedic checkup`.",
+      score: "Score",
+      cost: "Cost",
+      latest: "Latest",
+      defaultScan: "default scan",
+      visits: (n, from, to) => `${n} visit${n === 1 ? "" : "s"}, ${from === to ? from : `${from} to ${to}`}`,
+      noCost: "no session logs analyzed",
+      saves: (usd) => `could save ${usd}/mo`,
+      severity: { resuscitation: "critical", therapy: "warning", preventive: "info" },
     },
     init: {
       instructions: `# Project instructions

@@ -88,18 +88,108 @@ export function report(r: ClinicalReport): string {
   return [header(r), ...r.diagnoses.map((d) => card(d, r.lang) + "\n"), r.finops ? finopsSummary(r.finops, r.lang) : ""].join("\n");
 }
 
-/** CLI flags of a non-default scan, so rows that are not comparable are visible. */
-const scanFlags = ({ scan: s }: Visit) => {
-  const f = [!s.global && "--no-global", !s.finops && "--no-finops", s.finops && s.days !== DEFAULT_SCAN.days && `--days ${s.days}`, s.config && `config ${s.config}`].filter(Boolean);
-  return f.length ? pc.yellow(`  ${f.join(" ")}`) : "";
-};
+/** CLI flags of a non-default scan, so groups that are not comparable are told apart. */
+const scanFlagList = ({ scan: s }: Visit) =>
+  [!s.global && "--no-global", !s.finops && "--no-finops", s.finops && s.days !== DEFAULT_SCAN.days && `--days ${s.days}`, s.config && `config ${s.config}`].filter(Boolean) as string[];
 
-export function history(visits: Visit[]): string {
-  if (!visits.length) return pc.dim("No visits yet. Run `ctxmedic checkup`.");
-  return visits
-    .slice(-20)
-    .map((v) => `${v.at.slice(0, 16).replace("T", " ")}  ${bar(v.healthScore)} ${String(v.healthScore).padStart(3)}  🔴${v.counts.resuscitation} 🟡${v.counts.therapy} 🟢${v.counts.preventive}  ${pc.dim(v.root)}${scanFlags(v)}`)
-    .join("\n");
+export interface HistoryOptions {
+  lang: Lang;
+  /** Block characters and emoji; false prints ASCII (`--ascii`, or a terminal that cannot show them). */
+  unicode: boolean;
+  color: boolean;
+  /** One line per visit (the pre-#85 view) instead of trends. */
+  list?: boolean;
+}
+
+/** Whether the terminal can show block characters and emoji: not the Linux console, not a C locale, not legacy Windows. */
+export function supportsUnicode(env: NodeJS.ProcessEnv = process.env, platform = process.platform): boolean {
+  if (env.CTXMEDIC_ASCII === "1" || env.TERM === "linux") return false;
+  if (/^(C|POSIX)$/.test(env.LC_ALL || env.LC_CTYPE || env.LANG || "")) return false;
+  return platform !== "win32" || Boolean(env.WT_SESSION || env.TERM_PROGRAM || env.TERMINAL_EMULATOR);
+}
+
+const SPARK = { unicode: "▁▂▃▄▅▆▇█", ascii: "_.-:=+*#" };
+const SPARK_WIDTH = 30;
+
+/** One character per value; `lo`/`hi` fix the scale (a score is 0-100), else the series sets it. */
+export function sparkline(values: number[], unicode: boolean, lo?: number, hi?: number): string {
+  const chars = unicode ? SPARK.unicode : SPARK.ascii;
+  const min = lo ?? Math.min(...values);
+  const max = hi ?? Math.max(...values);
+  const top = chars.length - 1;
+  return values.map((v) => chars[max === min ? Math.ceil(top / 2) : Math.round(((Math.min(max, Math.max(min, v)) - min) / (max - min)) * top)]).join("");
+}
+
+/** Visits grouped by project and scan settings (ADR-017: only those are comparable), newest group first. */
+function trends(visits: Visit[]): Visit[][] {
+  const groups = new Map<string, Visit[]>();
+  for (const v of visits) {
+    const s = v.scan;
+    const key = [v.root, s.global, s.finops, s.finops ? s.days : "", s.config].join("\0");
+    groups.set(key, [...(groups.get(key) ?? []), v]);
+  }
+  return [...groups.values()].sort((a, b) => b.at(-1)!.at.localeCompare(a.at(-1)!.at));
+}
+
+export function history(visits: Visit[], o: HistoryOptions): string {
+  const c = pc.createColors(o.color);
+  const m = messages(o.lang).cli.history;
+  if (!visits.length) return c.dim(m.none);
+  const arrow = o.unicode ? "→" : "->";
+  const counts = (v: Visit) =>
+    o.unicode
+      ? `🔴${v.counts.resuscitation} 🟡${v.counts.therapy} 🟢${v.counts.preventive}`
+      : `${m.severity.resuscitation} ${v.counts.resuscitation}  ${m.severity.therapy} ${v.counts.therapy}  ${m.severity.preventive} ${v.counts.preventive}`;
+  const scoreColor = (n: number) => (n >= 90 ? c.green : n >= 70 ? c.yellow : c.red);
+  const flags = (v: Visit) => {
+    const f = scanFlagList(v);
+    return f.length ? c.yellow(f.join(" ")) : c.dim(m.defaultScan);
+  };
+  const signed = (n: number, fmt: (x: number) => string) => `${n > 0 ? "+" : n < 0 ? "-" : "±"}${fmt(Math.abs(n))}`;
+
+  if (o.list)
+    return visits
+      .slice(-20)
+      .map((v) => `${v.at.slice(0, 16).replace("T", " ")}  ${scoreColor(v.healthScore)(String(v.healthScore).padStart(3))}  ${counts(v)}  ${c.dim(v.root)}  ${flags(v)}`)
+      .join("\n");
+
+  const label = (s: string) => `  ${s.padEnd(7)}`;
+  const groups = trends(visits);
+  // Sparklines line up across projects, no wider than the longest one needs.
+  const width = Math.min(SPARK_WIDTH, Math.max(...groups.map((g) => g.length)));
+  return groups
+    .map((g) => {
+      const shown = g.slice(-SPARK_WIDTH);
+      const first = shown[0]!;
+      const last = shown.at(-1)!;
+      const out = [`${c.bold(last.root)}  ${flags(last)}`];
+      const dScore = last.healthScore - first.healthScore;
+      out.push(
+        label(m.score) +
+          scoreColor(last.healthScore)(sparkline(shown.map((v) => v.healthScore), o.unicode, 0, 100).padEnd(width)) +
+          `  ${first.healthScore} ${arrow} ${c.bold(String(last.healthScore))}` +
+          (shown.length > 1 ? ` (${(dScore > 0 ? c.green : dScore < 0 ? c.red : c.dim)(signed(dScore, String))})` : ""),
+      );
+      const spend = shown.filter((v) => v.monthlySpendUsd !== undefined);
+      if (spend.length) {
+        const a = spend[0]!.monthlySpendUsd!;
+        const b = spend.at(-1)!.monthlySpendUsd!;
+        out.push(
+          label(m.cost) +
+            sparkline(spend.map((v) => v.monthlySpendUsd!), o.unicode).padEnd(width) +
+            `  ${usd(a)} ${arrow} ${c.bold(usd(b))}/mo` +
+            (spend.length > 1 ? ` (${(b < a ? c.green : b > a ? c.red : c.dim)(signed(b - a, usd))})` : ""),
+        );
+      } else out.push(label(m.cost) + c.dim(m.noCost));
+      out.push(
+        label(m.latest) +
+          counts(last) +
+          (last.potentialMonthlySavingsUsd ? `   ${c.green(m.saves(usd(last.potentialMonthlySavingsUsd)))}` : "") +
+          c.dim(`   ${m.visits(g.length, first.at.slice(0, 10), last.at.slice(0, 10))}`),
+      );
+      return out.join("\n");
+    })
+    .join("\n\n");
 }
 
 /** `ctxmedic rules`: one line per rule; rules turned off are dimmed. */

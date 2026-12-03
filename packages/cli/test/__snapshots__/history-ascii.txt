@@ -1,0 +1,14 @@
+/work/api  default scan
+  Score  =++*#  58 -> 94 (+36)
+  Cost   #*+:_  $64.20 -> $41.30/mo (-$22.90)
+  Latest critical 0  warning 1  info 2   could save $4.10/mo   5 visits, 2026-11-01 to 2026-11-07
+
+/work/web  --no-global --no-finops
+  Score  +      72 -> 72
+  Cost   no session logs analyzed
+  Latest critical 0  warning 2  info 1   1 visit, 2026-11-06
+
+/work/api  --no-finops
+  Score  #      100 -> 100
+  Cost   no session logs analyzed
+  Latest critical 0  warning 0  info 0   1 visit, 2026-11-03

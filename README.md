@@ -54,7 +54,7 @@ npx ctxmedic checkup
 | `ctxmedic restore [backup\|latest]` | Undo a fix from `.ctxmedic/backups`. No argument lists backups. `--dry-run`, `--force`. |
 | `ctxmedic savings` | FinOps only: spend, run rate, cache hit ratio, savings. |
 | `ctxmedic consult [--ai]` | Interactive appointment: your priorities, budget and main tool shape the treatment plan. `--ai` asks local Ollama or your own Anthropic/OpenAI key for a second opinion: instructions that contradict each other (with both lines) and wordy lines with shorter rewrites and the tokens each saves. Suggestions only; no file is changed. |
-| `ctxmedic history` | Health Score over time. |
+| `ctxmedic history [path]` | Health Score and monthly cost trends with sparklines, one trend per project and scan options (only comparable visits are compared). `--all` for every project, `--list` for one line per visit, `--ascii` (or `CTXMEDIC_ASCII=1`) for plain characters; colors follow `NO_COLOR`. |
 | `ctxmedic rules [path]` | Every rule with its effective level and the options `ctxmedic.config.json` changed. `--json`. |
 | `ctxmedic explain <RULE> [path]` | One rule in the terminal: why it matters, an example, and its options with effective values. Accepts the id without its prefix (`context_bloat`) and suggests close ids. `--json`. |
 | `ctxmedic capabilities` | What this build can do (network, writes, running code), what turns each on, and the source files that enforce it. `--json`. A test checks the shipped bundle against it. |

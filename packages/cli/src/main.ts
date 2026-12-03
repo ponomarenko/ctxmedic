@@ -355,9 +355,21 @@ program
 
 program
   .command("history [path]")
-  .description("Health Score history for a project (or all with --all)")
+  .description("Health Score and cost trends for a project (or all with --all); only visits with the same scan options are compared")
   .option("--all", "show every project")
-  .action((dir: string | undefined, o: { all?: boolean }) => console.log(render.history(loadHistory(o.all ? undefined : path.resolve(dir ?? ".")))));
+  .option("--list", "one line per visit instead of trends")
+  .option("--ascii", "plain characters instead of block sparklines and emoji (or CTXMEDIC_ASCII=1)")
+  .option("--lang <lang>", "interface language (only en for now)")
+  .action((dir: string | undefined, o: { all?: boolean; list?: boolean; ascii?: boolean; lang?: string }) =>
+    console.log(
+      render.history(loadHistory(o.all ? undefined : path.resolve(dir ?? ".")), {
+        lang: resolveLang(o.lang) as Lang,
+        unicode: !o.ascii && render.supportsUnicode(),
+        color: pc.isColorSupported,
+        list: o.list,
+      }),
+    ),
+  );
 
 common(program.command("ui [path]").description("open the local Web UI (127.0.0.1 only)"))
   .option("--port <n>", "port", "7337")
