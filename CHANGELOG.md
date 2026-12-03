@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.1](https://github.com/ponomarenko/ctxmedic/compare/v0.29.0...v0.29.1) (2026-12-03)
+
+
+### Documentation
+
+* Team / Enterprise edition design (ADR-057 to ADR-060) ([#181](https://github.com/ponomarenko/ctxmedic/issues/181)) ([ced5295](https://github.com/ponomarenko/ctxmedic/commit/ced5295f9a2b96e02bf17dabd1edbb48684326e9))
+
 ## [0.29.0](https://github.com/ponomarenko/ctxmedic/compare/v0.28.0...v0.29.0) (2026-12-03)
 
 
