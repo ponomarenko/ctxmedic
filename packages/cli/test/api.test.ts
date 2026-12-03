@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ClinicalReport } from "@ctxmedic/clinical";
@@ -31,6 +31,9 @@ beforeAll(() => {
   execFileSync("pnpm", ["exec", "tsup", "--out-dir", out], { cwd: pkg, stdio: "ignore" });
   // The files npm would publish that the API needs: package.json (exports) and schema.json.
   for (const f of ["package.json", "schema.json"]) fs.copyFileSync(path.join(pkg, f), path.join(installed, f));
+  // A package of its own: without it the nearest package.json is ctxmedic's, and "ctxmedic" would resolve to
+  // packages/cli itself (a self-reference) instead of the installed copy.
+  fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ name: "ctxmedic-api-consumer", private: true, type: "module" }));
   home = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-home-"));
 }, 120_000);
 
@@ -78,6 +81,7 @@ describe("programmatic API", () => {
     expect(r.version).toBe(JSON.parse(fs.readFileSync(path.join(pkg, "package.json"), "utf8")).version);
     expect(r).toMatchObject({ days: "RangeError", config: true, schema: true });
     expect(fs.readdirSync(path.join(installed, "dist"))).toContain("api.d.ts");
+    expect(run(`console.log(JSON.stringify(import.meta.resolve("ctxmedic")))`)).toBe(pathToFileURL(path.join(installed, "dist/api.js")).href);
   });
 
   it("type-checks a consumer against the shipped declarations", () => {
@@ -97,6 +101,8 @@ export { score, ids };
 `,
     );
     const program = ts.createProgram([file], { lib: ["lib.es2022.d.ts", "lib.dom.d.ts"], module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, target: ts.ScriptTarget.ES2022, strict: true, noEmit: true, skipLibCheck: false, types: [] });
+    const resolved = ts.resolveModuleName("ctxmedic", file, program.getCompilerOptions(), ts.sys).resolvedModule?.resolvedFileName;
+    expect(resolved).toBe(path.join(installed, "dist/api.d.ts"));
     const errors = ts.getPreEmitDiagnostics(program).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
     expect(errors).toEqual([]);
   });

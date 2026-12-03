@@ -14,8 +14,9 @@ export default defineConfig({
   clean: true,
   // Bundle internal workspace packages; keep npm deps external (declared in package.json).
   noExternal: [/^@ctxmedic\//],
-  // Declarations for the API only; internal packages are inlined, npm types (zod) stay imports.
-  dts: { entry: "src/api.ts" },
+  // Declarations for the API only; internal packages are inlined, npm types (zod) stay imports. Tests that only run
+  // the bundle skip them (CTXMEDIC_NO_DTS=1): the declaration build is the slow part.
+  dts: process.env.CTXMEDIC_NO_DTS === "1" ? false : { entry: "src/api.ts" },
   banner: { js: "#!/usr/bin/env node" },
   define: { __CTXMEDIC_VERSION__: JSON.stringify(version) },
 });

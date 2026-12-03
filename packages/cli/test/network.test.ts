@@ -52,7 +52,7 @@ describe("network (#82)", () => {
   beforeAll(() => {
     // Its own output folder, so the build does not race the other CLI tests' build of dist/.
     const out = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-bundle-"));
-    execFileSync("pnpm", ["exec", "tsup", "--metafile", "--out-dir", out], { cwd: pkg, stdio: "ignore" });
+    execFileSync("pnpm", ["exec", "tsup", "--metafile", "--out-dir", out], { cwd: pkg, stdio: "ignore", env: { ...process.env, CTXMEDIC_NO_DTS: "1" } });
     meta = JSON.parse(fs.readFileSync(path.join(out, "metafile-esm.json"), "utf8"));
   }, 60_000);
 

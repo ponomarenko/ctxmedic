@@ -1043,6 +1043,11 @@ package.
   `node_modules/.api-test/node_modules/ctxmedic`, imports `ctxmedic` by name from
   a child Node process, validates results against the schemas, and type-checks
   a consumer file (including the README example) with `NodeNext` resolution
-  against the shipped `api.d.ts`.
+  against the shipped `api.d.ts`. The consumer folder has its own
+  `package.json`: inside `packages/cli` without one, `"ctxmedic"` resolves to
+  the package itself (a self-reference) and the installed copy goes untested;
+  the test asserts both Node's and TypeScript's resolution. Tests that only run
+  the bundle build it with `CTXMEDIC_NO_DTS=1`, since three parallel
+  declaration builds slowed the CLI tests past their timeouts on CI.
 - **Stability:** semver applies from 1.0; until then a minor release may change
   the API and the changelog says so.

@@ -24,7 +24,7 @@ const snapshot = (root: string) => fs.readdirSync(root, { recursive: true, encod
 
 beforeAll(() => {
   // Rebuild so the test runs the current source, not a stale dist/.
-  execFileSync("pnpm", ["exec", "tsup"], { cwd: pkg, stdio: "ignore" });
+  execFileSync("pnpm", ["exec", "tsup"], { cwd: pkg, stdio: "ignore", env: { ...process.env, CTXMEDIC_NO_DTS: "1" } });
   home = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-home-"));
 }, 60_000);
 
@@ -91,7 +91,7 @@ describe("cli", () => {
     expect(run(["checkup", ".", "--fail-on", "warning"], root).status).toBe(1);
     expect(run(["checkup", ".", "--fail-on", "info"], root).status).toBe(1);
     expect(run(["checkup", ".", "--fail-on", "bogus"], root).status).not.toBe(0);
-  });
+  }, 30_000); // five CLI processes: ~3 s on CI runners, more while other test files build the bundle
 
   it("init writes starter files that score 100 for every harness, links instead of copying, never overwrites (#80)", () => {
     const init = (root: string, ...args: string[]) => spawnSync(process.execPath, [bin, "init", ...args], { cwd: root, encoding: "utf8", env: { ...process.env, CTXMEDIC_HOME: home, NO_COLOR: "1" } });
