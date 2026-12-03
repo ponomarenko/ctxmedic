@@ -194,6 +194,16 @@ export const PatientVitals = z.object({
 });
 export type PatientVitals = z.infer<typeof PatientVitals>;
 
+/**
+ * What the programmatic `examine()` returns (#87): vitals and findings of the config scan, no session logs. File
+ * contents are left out: findings point at files by path and mask secrets.
+ */
+export const ExaminationResult = z.object({
+  patient: PatientVitals,
+  findings: z.array(Finding),
+});
+export type ExaminationResult = z.infer<typeof ExaminationResult>;
+
 export const ModelUsage = z.object({
   model: z.string(),
   steps: z.number().int(),

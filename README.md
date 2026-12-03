@@ -107,6 +107,43 @@ jobs:
 Nothing leaves the runner: no telemetry, no network calls besides installing the
 package from npm.
 
+## Programmatic API
+
+Call the checkup from a script or another tool instead of parsing CLI output.
+The package ships ES modules with type declarations; Node 20+.
+
+```ts
+import { checkup, examine, ConfigError } from "ctxmedic";
+
+// The same report as `ctxmedic checkup --json`.
+const report = await checkup({ root: ".", global: false, finops: false });
+console.log(report.healthScore, report.counts);
+for (const d of report.diagnoses) console.log(d.triage, d.code, d.rx.action);
+
+// The config scan alone: vitals and findings, no session logs, nothing written.
+const { patient, findings } = await examine({ root: "." });
+```
+
+| Function | Returns | Options (all optional) |
+|---|---|---|
+| `checkup(opts)` | `ClinicalReport` | `root` (default `.`), `global` (true), `finops` (true), `days` (30), `lang`, `plugins` (false), `unlock`, `record` (false) |
+| `examine(opts)` | `ExaminationResult`: `{ patient, findings }` | `root`, `global`, `unlock` |
+
+- Results are parsed with the exported Zod schemas (`ClinicalReport`,
+  `ExaminationResult`, `Finding`, `PatientVitals`), so you can validate stored
+  reports with the same contracts. `schema.json` (the config schema) is exported
+  as `ctxmedic/schema.json`.
+- Unlike the CLI, `checkup` does not record a visit to the history unless you
+  pass `record: true`. Plugins listed in `ctxmedic.config.json` run only with
+  `plugins: true`, in your process.
+- An invalid `ctxmedic.config.json` throws `ConfigError`; a refused fix throws
+  `FixRefusedError`.
+- `finops: true` reads your local session logs and updates the parse cache in
+  `~/.ctxmedic`, as the CLI does. Set `CTXMEDIC_HOME` to point it elsewhere.
+
+The API follows semver from 1.0. Until then, a minor release may change it; the
+[changelog](CHANGELOG.md) says when.
+
 ## Diagnoses
 
 | Code | Diagnosis | Auto-fix |

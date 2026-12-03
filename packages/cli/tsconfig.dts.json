@@ -1,0 +1,15 @@
+{
+  // Declarations of the programmatic API (#87, ADR-055). tsup sets baseUrl to this folder, so paths are relative to it.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "ignoreDeprecations": "6.0",
+    "paths": {
+      "@ctxmedic/core": ["../core/src/index.ts"],
+      "@ctxmedic/harnesses": ["../harnesses/src/index.ts"],
+      "@ctxmedic/finops": ["../finops/src/index.ts"],
+      "@ctxmedic/clinical": ["../clinical/src/index.ts"],
+      "@ctxmedic/server": ["../server/src/index.ts"]
+    }
+  },
+  "include": ["src/api.ts"]
+}

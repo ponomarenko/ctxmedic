@@ -1012,3 +1012,37 @@ changed AI config files.
   `restore` brings both back and refuses when the file reappeared since. The
   git-dirty check applies as for every fix: an uncommitted install needs a
   commit, `--force` or `ctxmedic restore latest` to undo.
+
+## ADR-055 Programmatic API: one entry in the published package, types inlined
+#87 exports `checkup` and `examine` from `ctxmedic` itself
+(`packages/cli/src/api.ts`), next to the binary, rather than from a second
+package.
+
+- **One package.** Internal packages stay bundled (ADR-001); a separate
+  `@ctxmedic/api` would ship the same bundle twice and drift in version. The
+  `exports` map has `.` (the API), `./schema.json` and `./package.json`; the
+  binary stays `bin`. `exports` closes deep imports into `dist/`, which were
+  never a contract.
+- **Thin wrappers with library defaults.** `checkup` is the CLI's checkup with
+  the same report (`checkup --json`), parsed with `ClinicalReport` before it is
+  returned. Two defaults differ from the CLI because a library must not surprise
+  its caller: `record` is false (no history write) and `plugins` is false (no
+  third-party code in the caller's process). `days` is checked (positive
+  integer, else `RangeError`); config errors throw `ConfigError`.
+- **`examine` returns a contract, not internals.** The core `Examination` holds
+  scanned files with their full text; the API returns `ExaminationResult`
+  (`patient`, `findings`), a new Zod schema in core. File contents stay out of
+  the result like they stay out of reports.
+- **Declarations are bundled.** tsup builds `dist/api.d.ts` from
+  `tsconfig.dts.json`, which maps `@ctxmedic/*` to their sources relative to
+  `packages/cli` (tsup sets `baseUrl` to the package folder, so the root
+  mappings resolve wrong). The declarations import only `zod`, a dependency of
+  the package. TypeScript 6 deprecates the `baseUrl` that tsup sets;
+  `ignoreDeprecations` silences it until tsup stops setting it (`shortcut:`).
+- **Tested as a consumer sees it.** The test builds into
+  `node_modules/.api-test/node_modules/ctxmedic`, imports `ctxmedic` by name from
+  a child Node process, validates results against the schemas, and type-checks
+  a consumer file (including the README example) with `NodeNext` resolution
+  against the shipped `api.d.ts`.
+- **Stability:** semver applies from 1.0; until then a minor release may change
+  the API and the changelog says so.
