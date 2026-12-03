@@ -81,7 +81,7 @@ stays a read-only diagnosis; prescriptions name the runtime fix.
 - [x] `ctxmedic capabilities`: what the build can do (network, writes), with the setting and code that enforce each; a test fails the build if a module can open a network connection (#82)
 - [x] Security settings (secret masking, write limits) cannot be weakened by a checked-in config; the report names environment overrides (#83)
 - [x] Status line: Health Score and session cost in the agent's status line (#84)
-- [ ] Terminal trend view of history: score and cost sparklines (#85)
+- [x] Terminal trend view of history: score and cost sparklines (#85)
 - [x] Pre-commit hook recipe (#86)
 - [x] Documented programmatic API (`checkup`, `examine`) in the published package (#87)
 
