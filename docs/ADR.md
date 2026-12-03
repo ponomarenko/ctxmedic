@@ -1076,3 +1076,73 @@ terminal; `--list` keeps the old one line per visit.
 - **Tested by snapshots** of a fixture history in three modes (Unicode with
   color, Unicode without, plain ASCII) and by checks that the plain mode is
   printable ASCII and that incomparable visits stay apart.
+
+## ADR-057 Team Edition boundary: coordination is paid, the checkup is not
+Status: proposed (#13); accepted when the design review of
+[team-edition.md](team-edition.md) closes. Refines ADR-014.
+
+- **Paid means across people and repositories.** Team and Enterprise add policy
+  packs with org locks, reference sync, a CI policy gate, a team dashboard,
+  and (Enterprise) SSO, audit and support. Everything CE has today stays in
+  CE: rules, detectors, fixes, UI, API, Action, plugins, presets, locked rules.
+- **Seams first.** Each Team feature rests on a CE feature that is useful
+  alone: package presets, locked rules from presets, the `TeamReport` export,
+  extensible capabilities, and a stable API. The seam ships in CE first, then
+  the paid part uses it.
+- **Fail open.** A missing or expired license turns Team features off with a
+  warning; CE behavior and CI results without Team policy are unchanged.
+
+## ADR-058 Policy packs: data through `extends`, code through plugins
+Status: proposed (#13).
+
+A pack is an npm package with `ctxmedic-pack.json`. Its parts get the trust
+rule of what they are:
+
+- **Data** (config, locked rules, reference files) loads through `extends`, from
+  `<project>/node_modules/<name>` only. It runs nothing, so it needs no opt-in,
+  as JSON configs need none (ADR-020). CE reads `config` (package presets); the
+  Team add-on reads the rest.
+- **Code** (rules) loads through the plugin loader with its existing limits:
+  `--plugins` or `CTXMEDIC_PLUGINS=1`, project `node_modules` only, listed in the
+  report (ADR-027).
+- **Org locks** extend ADR-035: a pack adds rules to the locked set and the same
+  `weakens` check applies. `--unlock` stays the user's on their own machine.
+  The Team CI gate refuses it, and with `CTXMEDIC_POLICY=strict` any unlocked
+  run fails.
+
+## ADR-059 Shared reports: an allowlisted `TeamReport`, two keys to upload
+Status: proposed (#13).
+
+- **Allowlist, not redaction.** `TeamReport` is its own Zod schema. It keeps:
+  - scores and counts;
+  - rule ids, severities, project-relative paths (optionally hashed) and lines;
+  - USD and token numbers, with each rule's numeric `data` fields allowlisted.
+
+  It drops every free-text field (messages, card texts, commands, URLs, skill
+  names). A new rule's fields are dropped until someone allows them, so the
+  schema fails closed.
+- **Export in CE, upload in Team.** `checkup --team-report <file>` writes it
+  without a network. Only the Team add-on sends it.
+- **Two keys.** An upload needs the endpoint and token from the environment (CI
+  secrets, never the repository config) and `--upload` on the run.
+  `--dry-run` prints the exact payload. The add-on declares a `network-report`
+  capability (ADR-051). The CE bundle's network test does not change.
+- **Identity.** Repositories are named in config or hashed from the remote URL.
+  Developer ids are off unless the org turns them on.
+
+## ADR-060 Team distribution: separate commercial packages, offline license
+Status: proposed (#13).
+
+- **Separate packages.** `@ctxmedic/team` (CLI add-on) and
+  `@ctxmedic/team-server` (Hono, SQLite or Postgres, Docker image) live outside
+  the CE bundle under a commercial license, on a private registry. A license
+  check inside source-available code would be one edit from gone, and keeping
+  Team out keeps the CE bundle network-free.
+- **Public seams only.** The add-on uses the programmatic API (ADR-055),
+  plugins, package presets and `TeamReport`. A missing seam is built in CE
+  first.
+- **Offline license.** An Ed25519-signed token (org, seats, features, expiry) is
+  verified locally. There is no phone-home and no usage telemetry. Expiry
+  warns for 30 days, then fails open to CE (ADR-057).
+- **Self-hosted first.** A hosted dashboard comes after the self-hosted server
+  works for design partners.

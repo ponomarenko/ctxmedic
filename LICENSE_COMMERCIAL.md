@@ -9,7 +9,8 @@ You need a commercial license from Vitalii Ponomarenko if you want to:
 - offer ctxmedic, or a product built on it, as a **competing** commercial
   product or hosted service (see "Competing Use" in the LICENSE);
 - use the future **Team / Enterprise** features: team sync of reference skills
-  and rules, CI/CD security gates, central FinOps monitoring, SSO, support SLAs;
+  and rules, CI/CD security gates, central FinOps monitoring, SSO, support SLAs
+  (design: [docs/team-edition.md](docs/team-edition.md));
 - get terms that differ from FSL-1.1-MIT (for example, a warranty or
   indemnification).
 

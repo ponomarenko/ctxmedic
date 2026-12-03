@@ -87,7 +87,16 @@ stays a read-only diagnosis; prescriptions name the runtime fix.
 
 ## Team Edition (commercial)
 
+Design: [docs/team-edition.md](docs/team-edition.md) (ADR-057 to ADR-060). The
+Community Edition gets the seams first; each is useful without a license.
+
 - [ ] Design the Team / Enterprise edition (#13)
+- [ ] CE seam: package presets, `extends` an npm package of JSON config
+- [ ] CE seam: locked rules from presets (org locks through ADR-035)
+- [ ] CE seam: `TeamReport` schema and `checkup --team-report <file>`
+- [ ] CE seam: add-ons register capabilities
+- [ ] Phase 1 (Team MVP): policy packs, CI policy gate, report upload, self-hosted dashboard
+- [ ] Phase 2: reference sync, spend views; Phase 3 (Enterprise): SSO, audit, hosted
 
 ## How to work on an item
 
