@@ -105,5 +105,5 @@ export { score, ids };
     expect(resolved).toBe(path.join(installed, "dist/api.d.ts"));
     const errors = ts.getPreEmitDiagnostics(program).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
     expect(errors).toEqual([]);
-  });
+  }, 60_000); // a TypeScript program over zod and the bundled declarations: ~1 s here, over 5 s on busy CI runners
 });
