@@ -83,7 +83,7 @@ stays a read-only diagnosis; prescriptions name the runtime fix.
 - [x] Status line: Health Score and session cost in the agent's status line (#84)
 - [ ] Terminal trend view of history: score and cost sparklines (#85)
 - [x] Pre-commit hook recipe (#86)
-- [ ] Documented programmatic API (`checkup`, `examine`) in the published package (#87)
+- [x] Documented programmatic API (`checkup`, `examine`) in the published package (#87)
 
 ## Team Edition (commercial)
 
