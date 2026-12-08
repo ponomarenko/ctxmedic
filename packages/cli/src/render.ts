@@ -35,8 +35,16 @@ export function card(d: ClinicalDiagnosis, lang: Lang): string {
   ];
   d.vitals.forEach((v, i) => out.push(`${side} ${label(i === 0 ? tx.labs.split(" ")[0]! : "")}${pc.cyan(v.label)}: ${wrap(v.value, w - v.label.length, `${side} ${" ".repeat(11)}`)}`));
   out.push(`${side} ${label(tx.prognosis)}${wrap(d.prognosis, w, `${side} ${" ".repeat(11)}`)}`);
-  const gains = [d.rx.healthGain ? pc.green(`+${d.rx.healthGain} health`) : "", d.rx.monthlySavingsUsd ? pc.green(`${usd(d.rx.monthlySavingsUsd)}${tx.perMonth}`) : ""].filter(Boolean).join(", ");
-  out.push(`${side} ${label("Rx")}${wrap(d.rx.action, w, `${side} ${" ".repeat(11)}`)}${gains ? `  ${pc.dim("(")}${gains}${pc.dim(")")}` : ""}`);
+  const gains = [d.rx.healthGain ? `+${d.rx.healthGain} health` : "", d.rx.monthlySavingsUsd ? `${usd(d.rx.monthlySavingsUsd)}${tx.perMonth}` : ""].filter(Boolean);
+  const indent = `${side} ${" ".repeat(11)}`;
+  let rx = wrap(d.rx.action, w, indent);
+  if (gains.length) {
+    // The note follows the action when it fits on the last line, else it gets a line of its own.
+    const note = `${pc.dim("(")}${gains.map((g) => pc.green(g)).join(", ")}${pc.dim(")")}`;
+    const last = rx.length - (rx.lastIndexOf("\n") + 1 + (rx.includes("\n") ? indent.length : 0));
+    rx += last + 2 + `(${gains.join(", ")})`.length <= w ? `  ${note}` : `\n${indent}${note}`;
+  }
+  out.push(`${side} ${label("Rx")}${rx}`);
   out.push(`${side} ${" ".repeat(11)}${d.rx.command ? pc.bold(pc.magenta(`→ ${d.rx.command}`)) : pc.dim(tx.manual)}`);
   out.push(c("╰─"));
   return out.join("\n");
