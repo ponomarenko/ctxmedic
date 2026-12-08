@@ -28,39 +28,40 @@ ctxmedic finds them, explains them, and fixes them safely.
 npx ctxmedic checkup
 ```
 
-On a small demo project with copied `CLAUDE.md` / `AGENTS.md` files and a few
-long Claude Code sessions (output trimmed to three of its 13 cards):
+![ctxmedic checkup finds problems, treat RX-02 merges duplicated instruction files, and the score goes from 36 to 44](https://raw.githubusercontent.com/ponomarenko/ctxmedic/main/docs/assets/checkup.gif)
+
+Output for the demo project that [`scripts/demo.mjs`](scripts/demo.mjs) builds
+(trimmed to three of its 16 cards):
 
 ```
 🩺 ctxmedic 0.29.1 · ~/code/my-app
-   2 files · claude-code, codex, opencode
+   5 files · claude-code, codex, cursor, opencode
 
    Health Score: ███████░░░░░░░░░░░░░ 36/100
    Critical condition. Start with the red cards right now.
-   🔴 Resuscitation 0   🟡 Therapy 9   🟢 Preventive 4   ·   Potential savings: $141.10/mo
+   🔴 Resuscitation 0   🟡 Therapy 8   🟢 Preventive 8   ·   Potential savings: $32.39/mo
 
-╭─ 🟡 Therapy · RX-02  Context Snowball [FIN_CONTEXT_SNOWBALL]
-│ 4 session(s) ran >35 steps with 100k+ context and no /clear or /compact
-│ Vitals     Worst Steps: 120 · Worst Max Context: 357,500
+╭─ 🟡 Therapy · RX-01  Context Snowball [FIN_CONTEXT_SNOWBALL]
+│ 12 session(s) ran >35 steps with 100k+ context and no /clear or /compact
+│ Vitals     Worst Steps: 120 · Worst Max Context: 361,500
 │ Prognosis  Each step re-reads the whole history; quality drops as it grows.
 │ Rx         Run /compact at task milestones and /clear between unrelated tasks; enable
-│            auto-compact.  (+8 health, $7.83/mo)
+│            auto-compact.  (+8 health, $32.17/mo)
 ╰─
 
-╭─ 🟡 Therapy · RX-08  Phantom Limb [WARN_STALE_REFERENCE]
-│ CLAUDE.md:8: package.json has no "lint:fix" script
-│ Prognosis  The agent will run `lint:fix`, fail, and spend turns finding the real script.
-│ Rx         Update or delete the "lint:fix" command on line 8 of CLAUDE.md.
+╭─ 🟢 Preventive · RX-09  Toxic MCP Syndrome [FIN_UNUSED_MCP]
+│ 1 MCP server(s) in .mcp.json were called 0 times in 30 days across 1,440 requests: postgres
+│ Rx         Remove "postgres" from .mcp.json or disable it until needed.  (+2 health, $0.22/mo)
 ╰─
 
-╭─ 🟢 Preventive · RX-13  Double Prescription [WARN_TOOLCHAIN_OVERLAP]
+╭─ 🟢 Preventive · RX-16  Double Prescription [WARN_TOOLCHAIN_OVERLAP]
 │ CLAUDE.md:14: "Use 2 spaces for indentation and always add semicolons." restates .prettierrc
 │ Rx         Delete line 14 of CLAUDE.md; if the agent needs a hint, say "run the formatter" once
 │            instead of listing its settings.  (+2 health)
 ╰─
 
-FinOps (30d, 4 sessions, 480 requests, prices as of 2026-11-03)
-  Spend: $202.32  ·  run rate $202.32/mo  ·  cache hit 0%
+FinOps (30d, 12 sessions, 1,440 requests, prices as of 2026-11-03)
+  Spend: $65.52  ·  run rate $65.52/mo  ·  cache hit 98%
 ```
 
 **What the savings numbers mean.** Each estimate is computed from your own
@@ -97,6 +98,22 @@ ships. Details in [License](#license).
 | `ctxmedic ui` | Local Web UI on `127.0.0.1`: dashboard, diagnoses, FinOps, config graph. |
 
 Common options: `--days 30`, `--no-finops`, `--no-global`, `--unlock <rules>` (see [locked rules](docs/rules/WARN_LOCKED_SETTING.md)).
+
+## Web UI
+
+`ctxmedic ui` opens a local dashboard on `127.0.0.1`: the Health Score and its
+trend, every diagnosis with a Preview and Treat button, the token budget per
+file, spend per model, and a graph of which tool loads which file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ponomarenko/ctxmedic/main/docs/assets/ui-dashboard-dark.png">
+  <img alt="ctxmedic Web UI dashboard: Health Score, potential savings, run rate, cache hit ratio and the score trend" src="https://raw.githubusercontent.com/ponomarenko/ctxmedic/main/docs/assets/ui-dashboard-light.png" width="800">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ponomarenko/ctxmedic/main/docs/assets/ui-graph-dark.png">
+  <img alt="ctxmedic Web UI graph: Claude Code, Codex CLI, OpenCode and Cursor linked to the instruction files, skills and MCP config they load" src="https://raw.githubusercontent.com/ponomarenko/ctxmedic/main/docs/assets/ui-graph-light.png" width="800">
+</picture>
 
 ## Status line
 
