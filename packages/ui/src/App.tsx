@@ -47,11 +47,22 @@ function Trend({ visits }: { visits: Visit[] }) {
   if (pts.length < 2) return <p className="text-sm text-slate-500">—</p>;
   const w = 600;
   const h = 120;
-  const x = (i: number) => (i / (pts.length - 1)) * w;
-  const y = (s: number) => h - (s / 100) * h;
+  // Room for the score labels on the left and for the dots at 0 and 100.
+  const left = 28;
+  const pad = 6;
+  const x = (i: number) => left + pad + (i / (pts.length - 1)) * (w - left - 2 * pad);
+  const y = (s: number) => pad + (1 - s / 100) * (h - 2 * pad);
   const d = pts.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v.healthScore).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="h-32 w-full" role="img" aria-label="Health Score history">
+      {[0, 50, 100].map((s) => (
+        <g key={s} className="text-slate-400 dark:text-slate-500">
+          <line x1={left} x2={w} y1={y(s)} y2={y(s)} stroke="currentColor" strokeOpacity="0.35" strokeDasharray={s === 0 ? undefined : "3 4"} />
+          <text x={left - 6} y={y(s)} dy="0.35em" textAnchor="end" fontSize="11" fill="currentColor">
+            {s}
+          </text>
+        </g>
+      ))}
       <path d={d} fill="none" stroke="currentColor" strokeWidth="2.5" className="text-sky-500" />
       {pts.map((v, i) => (
         <circle key={v.at} cx={x(i)} cy={y(v.healthScore)} r="3.5" className="fill-sky-500">
