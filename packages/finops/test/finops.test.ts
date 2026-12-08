@@ -146,3 +146,19 @@ describe("fallback pricing", () => {
     expect(r.byModel.filter((m) => m.estimated).map((m) => m.model)).toEqual(["gpt-6-luna"]);
   });
 });
+
+describe("file lists in findings", () => {
+  it("lists every affected session, so the card's +N counts all of them", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-many-"));
+    const sessions = [];
+    for (let n = 0; n < 12; n++) {
+      const file = path.join(dir, `s${n}.jsonl`);
+      fs.writeFileSync(file, Array.from({ length: 40 }, (_, i) => claudeLine(`x${n}_${i}`, i, "claude-sonnet-5-5", 120_000)).join("\n"));
+      sessions.push(await parseClaude(file));
+    }
+    const f = buildReport(sessions, { root, files: [], days: 30 }).findings.find((x) => x.ruleId === "FIN_CONTEXT_SNOWBALL")!;
+    expect(f.files).toHaveLength(12);
+    const files = diagnose([f], "en")[0]!.vitals.find((v) => v.label === "Files")!.value;
+    expect(files).toMatch(/ \+9$/);
+  });
+});
