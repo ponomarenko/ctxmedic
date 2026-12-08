@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.2](https://github.com/ponomarenko/ctxmedic/compare/v0.29.1...v0.29.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* rendering fixes and README launch media (GIF, Web UI screenshots, demo project) ([#188](https://github.com/ponomarenko/ctxmedic/issues/188)) ([7d442ca](https://github.com/ponomarenko/ctxmedic/commit/7d442ca7c5d6a8e28aae4dd48ff2f529bb29705a))
+
 ## [0.29.1](https://github.com/ponomarenko/ctxmedic/compare/v0.29.0...v0.29.1) (2026-12-03)
 
 
