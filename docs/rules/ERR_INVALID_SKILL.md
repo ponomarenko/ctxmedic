@@ -1,4 +1,8 @@
-# ERR_INVALID_SKILL
+---
+description: "An agent finds a skill by its frontmatter and description. How to fix a SKILL.md with a missing name, a duplicate name or no trigger."
+---
+
+# Why an agent skill never loads: invalid SKILL.md (`ERR_INVALID_SKILL`)
 
 Skills need valid frontmatter, a unique name and a description with a trigger.
 

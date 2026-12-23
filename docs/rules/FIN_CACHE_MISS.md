@@ -1,4 +1,8 @@
-# FIN_CACHE_MISS
+---
+description: "Cached input costs about a tenth of fresh input. How to spot a cold prompt cache in your AI coding sessions and keep it warm."
+---
+
+# Low prompt cache hit ratio (`FIN_CACHE_MISS`)
 
 Keep the prompt cache warm.
 

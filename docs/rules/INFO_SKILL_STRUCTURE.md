@@ -1,4 +1,8 @@
-# INFO_SKILL_STRUCTURE
+---
+description: "Numbered steps, result checks and error recovery keep an agent on track. What a procedure skill needs, with examples."
+---
+
+# How to structure a SKILL.md procedure (`INFO_SKILL_STRUCTURE`)
 
 Give procedure skills numbered steps, result checks and error recovery.
 

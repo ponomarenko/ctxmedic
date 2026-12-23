@@ -156,6 +156,8 @@ describe("rule meta", () => {
       expect(meta.description.length).toBeGreaterThan(10);
       const doc = path.join(__dirname, "../../../docs/rules", `${id}.md`);
       expect(fs.existsSync(doc)).toBe(true);
+      // The site takes the page title and search snippet from here (ADR-063).
+      expect(fs.readFileSync(doc, "utf8"), id).toMatch(new RegExp(`^---\\r?\\ndescription: ".+"\\r?\\n---\\r?\\n\\r?\\n# .+ \\(\`${id}\`\\)\\r?\\n`));
       // Every option key appears in the page's options table.
       const shape = (meta.options as { shape?: Record<string, unknown>; def?: { schema?: { shape?: Record<string, unknown> } } } | undefined);
       for (const key of Object.keys(shape?.shape ?? shape?.def?.schema?.shape ?? {})) expect(fs.readFileSync(doc, "utf8"), `${id}: ${key}`).toContain(`\`${key}\``);

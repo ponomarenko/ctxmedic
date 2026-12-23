@@ -1,4 +1,8 @@
-# FIN_REPEATED_READ
+---
+description: "Agents often read an unchanged file twice in one session. What the second copy costs and how to avoid it."
+---
+
+# Agent reads the same file again (`FIN_REPEATED_READ`)
 
 Do not read the same unchanged file twice in one session.
 

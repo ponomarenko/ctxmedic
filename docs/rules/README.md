@@ -1,4 +1,9 @@
-# Rules
+---
+permalink: /rules/
+description: "All 31 ctxmedic rules for CLAUDE.md, AGENTS.md, Cursor rules, skills, MCP servers and session token costs, and how to configure them."
+---
+
+# Rules for AI coding configs and token costs
 
 Every finding comes from a rule. Each rule has a page with its reasons,
 examples, options and how to turn it off, in the spirit of ESLint's rule docs.

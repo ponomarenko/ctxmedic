@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% seo %}
+    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+  </head>
+  <body>
+    <div class="container-lg px-3 my-5 markdown-body">
+      <nav aria-label="Main">
+        <a href="{{ '/' | relative_url }}">ctxmedic</a> ·
+        <a href="{{ '/rules/' | relative_url }}">Rules</a> ·
+        <a href="https://github.com/ponomarenko/ctxmedic">GitHub</a> ·
+        <a href="https://www.npmjs.com/package/ctxmedic">npm</a>
+      </nav>
+      <main>
+        {{ content }}
+      </main>
+    </div>
+  </body>
+</html>

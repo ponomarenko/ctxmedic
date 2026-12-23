@@ -1,4 +1,8 @@
-# ERR_BROKEN_LINK
+---
+description: "A dead or circular symlink leaves an AI coding agent without its instructions, and nothing reports it. How to find and fix broken config links."
+---
+
+# Broken CLAUDE.md and AGENTS.md symlinks (`ERR_BROKEN_LINK`)
 
 Symlinked configs must point to an existing target, without loops or absolute paths.
 

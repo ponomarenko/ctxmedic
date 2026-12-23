@@ -1,4 +1,8 @@
-# WARN_LOCKED_SETTING
+---
+description: "A cloned repository or a pull request could switch off secret checks. Why ctxmedic locks its security rules and who can unlock them."
+---
+
+# Project config cannot turn off security rules (`WARN_LOCKED_SETTING`)
 
 Project config cannot turn off or hide security rules.
 

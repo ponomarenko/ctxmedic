@@ -1,4 +1,8 @@
-# INFO_UNSUPPORTED_SYNTAX
+---
+description: "Directives such as @import, globs, alwaysApply and applyTo work in one AI coding tool and are plain text in another. How to find them."
+---
+
+# @import, globs and alwaysApply in the wrong tool (`INFO_UNSUPPORTED_SYNTAX`)
 
 Flag directives a harness does not understand.
 

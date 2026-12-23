@@ -1,4 +1,8 @@
-# WARN_CONTEXT_BLOAT
+---
+description: "Everything an AI coding tool loads at startup is sent with every request. How many tokens is too many, and how to cut them."
+---
+
+# CLAUDE.md is too long: context bloat at startup (`WARN_CONTEXT_BLOAT`)
 
 Limit the tokens a harness loads at session start.
 

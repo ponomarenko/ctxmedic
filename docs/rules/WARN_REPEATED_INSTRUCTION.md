@@ -1,4 +1,8 @@
-# WARN_REPEATED_INSTRUCTION
+---
+description: "The same instruction in two files that load together is paid for twice, and the copies drift. How to find and remove repeats."
+---
+
+# Repeated instructions in CLAUDE.md and AGENTS.md (`WARN_REPEATED_INSTRUCTION`)
 
 Do not repeat an instruction in the files a harness loads together.
 

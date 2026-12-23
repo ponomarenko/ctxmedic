@@ -1172,3 +1172,16 @@ own text is English (ADR-015).
   repository compares its badge with the real score in CI.
 - **Project files only.** The home folder and session logs differ per person, so
   they are left out, and the visit is not recorded in the history.
+
+## ADR-063 Public site: GitHub Pages from `docs/`, home page and rules only
+People search for a problem ("unused MCP servers"), not for a rule id, so each
+rule page gets a readable title and its own search description.
+
+- **Built by GitHub from `docs/` on `main`.** Jekyll with the plugins Pages
+  already has: no package, no workflow, and the site cannot drift from the docs.
+- **Rule pages stay the single source.** The `# ` heading is the page title and
+  keeps the rule id; `description` in the front matter is the search snippet. A
+  test checks both.
+- **Internal documents are excluded** in `docs/_config.yml`. A new file in
+  `docs/` is published unless it is listed there.
+- **No analytics.** Search Console shows search traffic without a script on the page.

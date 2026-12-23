@@ -1,4 +1,8 @@
-# WARN_SKILL_BUDGET
+---
+description: "Large skill bodies and long or overlapping descriptions fill the context. Token budgets for SKILL.md files and how to stay in them."
+---
+
+# Skills that are too large or overlap (`WARN_SKILL_BUDGET`)
 
 Keep skill bodies small and skill descriptions short and distinct.
 

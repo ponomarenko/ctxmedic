@@ -1,4 +1,8 @@
-# INFO_OFF_STACK_INSTRUCTION
+---
+description: "Copied instruction files name languages and frameworks the project does not have. How to find those lines in CLAUDE.md or AGENTS.md."
+---
+
+# Instructions for a stack your project does not use (`INFO_OFF_STACK_INSTRUCTION`)
 
 Drop instructions about languages and frameworks the project does not use.
 

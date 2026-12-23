@@ -1,4 +1,8 @@
-# FIN_BLOAT_IGNORE
+---
+description: "Without an ignore file, Cursor and Windsurf index node_modules, build output and lockfiles. What to exclude to save tokens."
+---
+
+# Missing .cursorignore or .codeiumignore (`FIN_BLOAT_IGNORE`)
 
 Keep build output and lockfiles out of the AI index with an ignore file.
 

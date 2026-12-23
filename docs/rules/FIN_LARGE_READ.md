@@ -1,4 +1,8 @@
-# FIN_LARGE_READ
+---
+description: "An agent that reads a 2,000-line file to check three lines pays for all of it on every later step. How to get narrow reads."
+---
+
+# Whole-file reads that waste tokens (`FIN_LARGE_READ`)
 
 Read the lines you need, not whole large files.
 

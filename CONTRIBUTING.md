@@ -23,4 +23,4 @@
 
 Add a `Rule` in `packages/core/src/rules/`, register it in `rules/index.ts`,
 add its clinical card to the `en` catalog in `packages/clinical/src/i18n.ts`,
-add its page in `docs/rules/`, and add a fixture test.
+add its page in `docs/rules/` (with a `description` and a readable title, ADR-063), and add a fixture test.

@@ -1,4 +1,8 @@
-# FIN_LARGE_OUTPUT
+---
+description: "Test runners, installs and builds print thousands of lines that stay in context. How to trim command output before the agent reads it."
+---
+
+# Long command output fills the context (`FIN_LARGE_OUTPUT`)
 
 Trim long command output before it enters context.
 

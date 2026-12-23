@@ -1,4 +1,8 @@
-# WARN_TOOLCHAIN_OVERLAP
+---
+description: "If Prettier, Biome, ESLint or EditorConfig enforces a style, repeating it in CLAUDE.md wastes tokens. What to delete."
+---
+
+# CLAUDE.md rules your linter already enforces (`WARN_TOOLCHAIN_OVERLAP`)
 
 Leave formatting and lint rules to the tools that enforce them.
 

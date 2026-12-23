@@ -1,4 +1,8 @@
-# FIN_REPEATED_SKILL
+---
+description: "Loading a skill again adds a second copy of its whole body to the context. How to find repeated skill loads and avoid them."
+---
+
+# Same skill loaded twice in one session (`FIN_REPEATED_SKILL`)
 
 Do not load the same skill twice in one session.
 

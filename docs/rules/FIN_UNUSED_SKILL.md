@@ -1,4 +1,8 @@
-# FIN_UNUSED_SKILL
+---
+description: "The name and description of every installed skill ride along with every request. How to find the skills nobody uses and remove them."
+---
+
+# Unused agent skills cost tokens in every session (`FIN_UNUSED_SKILL`)
 
 Remove skills that are never used.
 

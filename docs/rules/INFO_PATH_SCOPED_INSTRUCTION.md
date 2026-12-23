@@ -1,4 +1,8 @@
-# INFO_PATH_SCOPED_INSTRUCTION
+---
+description: "A rule about one folder in the root CLAUDE.md loads in every session. How to move it into nested files or glob-scoped rules."
+---
+
+# Folder-specific rules in the root CLAUDE.md (`INFO_PATH_SCOPED_INSTRUCTION`)
 
 Move instructions for one folder into that harness's folder-scoped rules.
 

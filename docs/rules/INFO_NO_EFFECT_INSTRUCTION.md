@@ -1,4 +1,8 @@
-# INFO_NO_EFFECT_INSTRUCTION
+---
+description: "\"Write clean code\" changes nothing and still costs tokens. How to replace vague agent instructions with concrete, checkable ones."
+---
+
+# Vague CLAUDE.md instructions that do nothing (`INFO_NO_EFFECT_INSTRUCTION`)
 
 Replace instructions the agent cannot act on with concrete, checkable ones.
 

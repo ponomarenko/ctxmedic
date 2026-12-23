@@ -1,4 +1,8 @@
-# WARN_DUPLICATE_RULES
+---
+description: "Copies of one instruction file for several AI tools drift apart. How to keep a single source and link the others to it."
+---
+
+# Duplicate CLAUDE.md, AGENTS.md and .cursorrules (`WARN_DUPLICATE_RULES`)
 
 Do not keep near-identical instruction files for different harnesses.
 

@@ -1,4 +1,8 @@
-# FIN_REPEATED_COMMAND
+---
+description: "Agents re-run tests, builds and git log when nothing changed, and each copy of the output stays in context. How to stop it."
+---
+
+# Agent re-runs the same command (`FIN_REPEATED_COMMAND`)
 
 Do not re-run a command when nothing changed since its last run.
 

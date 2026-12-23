@@ -1,4 +1,8 @@
-# FIN_CONTEXT_SNOWBALL
+---
+description: "Each step of a session re-reads the whole history. When to run /compact or /clear so long AI coding sessions stop growing in cost."
+---
+
+# Long sessions without /compact or /clear (`FIN_CONTEXT_SNOWBALL`)
 
 Compact or clear long sessions.
 

@@ -1,4 +1,8 @@
-# WARN_STALE_REFERENCE
+---
+description: "When a file moves or a script is renamed, agent instructions still name the old one. How to find paths that no longer exist."
+---
+
+# Stale paths and scripts in CLAUDE.md (`WARN_STALE_REFERENCE`)
 
 Paths and scripts named in instructions must exist.
 

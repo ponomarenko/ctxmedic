@@ -1,4 +1,8 @@
-# FIN_MODEL_OVERKILL
+---
+description: "Sessions of one or two steps rarely need a frontier model. How to find them in your logs and route them to a cheaper one."
+---
+
+# Expensive models on one-shot tasks (`FIN_MODEL_OVERKILL`)
 
 Route one-shot tasks to a cheaper model.
 

@@ -1,4 +1,8 @@
-# FIN_COMPACTION_REREAD
+---
+description: "After compaction an agent reads the same files again, and you pay for them twice. How to keep what the summary loses."
+---
+
+# Files read again after compaction (`FIN_COMPACTION_REREAD`)
 
 Keep what compaction loses: files read again after it.
 

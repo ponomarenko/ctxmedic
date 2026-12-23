@@ -1,4 +1,8 @@
-# FIN_UNUSED_MCP
+---
+description: "Every configured MCP server adds its tool definitions to every request. How to find servers your agent never calls and what they cost."
+---
+
+# Unused MCP servers cost tokens on every request (`FIN_UNUSED_MCP`)
 
 Remove MCP servers that are never called.
 
