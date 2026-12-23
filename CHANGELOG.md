@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.30.2](https://github.com/ponomarenko/ctxmedic/compare/v0.30.1...v0.30.2) (2026-12-23)
+
+
+### Documentation
+
+* build the site with VitePress, with a menu, search and a new home page ([#205](https://github.com/ponomarenko/ctxmedic/issues/205)) ([0a15ef8](https://github.com/ponomarenko/ctxmedic/commit/0a15ef8e49c3349c02ed12a93108b6483d61d6ba))
+* fix the site's navigation, rule index and demo, and add a social card ([#207](https://github.com/ponomarenko/ctxmedic/issues/207)) ([6781553](https://github.com/ponomarenko/ctxmedic/commit/6781553a0472a012c3bb38af5d14d7fad5721dbd))
+* stop the site from jumping when search opens ([#208](https://github.com/ponomarenko/ctxmedic/issues/208)) ([9adf60f](https://github.com/ponomarenko/ctxmedic/commit/9adf60f7957b7d8b8bf58f65abab81f607238f10))
+
 ## [0.30.1](https://github.com/ponomarenko/ctxmedic/compare/v0.30.0...v0.30.1) (2026-12-23)
 
 
