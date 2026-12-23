@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/ponomarenko/ctxmedic/compare/v0.29.3...v0.30.0) (2026-12-23)
+
+
+### Features
+
+* **cli:** checkup --badge prints a Health Score badge, and the README leads with cost ([#194](https://github.com/ponomarenko/ctxmedic/issues/194)) ([b1b7d61](https://github.com/ponomarenko/ctxmedic/commit/b1b7d61522925cdc2724713e6521edfa35a6c1b9))
+
 ## [0.29.3](https://github.com/ponomarenko/ctxmedic/compare/v0.29.2...v0.29.3) (2026-12-23)
 
 
