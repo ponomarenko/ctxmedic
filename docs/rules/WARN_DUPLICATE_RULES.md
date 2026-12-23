@@ -12,7 +12,7 @@ Do not keep near-identical instruction files for different harnesses.
 
 ## Why
 
-`CLAUDE.md`, `AGENTS.md` and `.cursorrules` often start as copies. They drift apart, and each agent gets a different set of orders. Similarity is the Jaccard index of normalized lines (ADR-010).
+`CLAUDE.md`, `AGENTS.md` and `.cursorrules` often start as copies. They drift apart, and each agent gets a different set of orders. Similarity is the Jaccard index of normalized lines (ADR-010). Lines shorter than 8 characters are not compared; a Chinese, Japanese or Korean character counts as two (ADR-061). The merge keeps short lines too.
 
 ## Examples
 

@@ -1,10 +1,14 @@
 import { parseFrontmatter } from "../parse.js";
 import type { Finding } from "../schema.js";
+import { textWidth } from "./duplicates.js";
 import { docsUrl, type Rule } from "./types.js";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // Any wording that tells the model WHEN to load the skill counts ("Use when", "Use with", "Trigger on", ...).
 const TRIGGER = /\b(use|when|whenever|triggers?|invoke)\b/i;
+// shortcut: wording is not judged in a description with non-ASCII letters, and other languages written in plain ASCII still are;
+// add trigger words per language when users report misses.
+const NON_ENGLISH = /(?!\p{ASCII})\p{L}/u;
 
 export const skills: Rule = {
   id: "ERR_INVALID_SKILL",
@@ -36,7 +40,7 @@ export const skills: Rule = {
       else if (!NAME.test(name)) bad(f, "warning", `name "${name}" must be lowercase letters, digits and hyphens (max 64)`);
       if (!desc) bad(f, "warning", "missing `description`; the model never knows when to load it");
       else if (desc.length > 1024) bad(f, "warning", `description is ${desc.length} chars (max 1024)`);
-      else if (desc.length < 40 || !TRIGGER.test(desc))
+      else if (textWidth(desc) < 40 || !(TRIGGER.test(desc) || NON_ENGLISH.test(desc)))
         bad(f, "info", "description has no clear trigger (\"Use when …\"); the skill will rarely activate");
       if (name) names.set(`${f.scope}:${name}`, [...(names.get(`${f.scope}:${name}`) ?? []), f.rel]);
     }
