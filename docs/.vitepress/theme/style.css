@@ -2,6 +2,16 @@
   --vp-code-lang-color: var(--vp-c-text-2);
 }
 
+/* Search and the mobile menu lock scrolling; without the gutter the page jumps by the scrollbar's width. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* The backdrop does not cover the gutter, so dim it with the same 60% black. */
+html:has(.VPLocalSearchBox) {
+  background-color: color-mix(in srgb, #000 60%, var(--vp-c-bg));
+}
+
 .hero-command {
   max-width: 420px;
 }
