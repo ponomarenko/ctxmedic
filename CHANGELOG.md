@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.29.3](https://github.com/ponomarenko/ctxmedic/compare/v0.29.2...v0.29.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **core:** skill and duplicate rules handle non-English text, merge keeps short lines ([#192](https://github.com/ponomarenko/ctxmedic/issues/192)) ([58beed8](https://github.com/ponomarenko/ctxmedic/commit/58beed8198c7efe251516cbee0dc653c62d4b579))
+* run CI on Windows, and fix paths and symlink fixes there ([#193](https://github.com/ponomarenko/ctxmedic/issues/193)) ([296ee1a](https://github.com/ponomarenko/ctxmedic/commit/296ee1a9db5c0a50c1968dfca5bc6cd20ea74167))
+
+
+### Build System
+
+* Bump hono from 4.13.23 to 4.13.26 ([#190](https://github.com/ponomarenko/ctxmedic/issues/190)) ([a7c70b8](https://github.com/ponomarenko/ctxmedic/commit/a7c70b8e15df9c86460818fa666b3f0abec8ac6c))
+
 ## [0.29.2](https://github.com/ponomarenko/ctxmedic/compare/v0.29.1...v0.29.2) (2026-12-08)
 
 
