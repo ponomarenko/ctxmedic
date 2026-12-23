@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.30.1](https://github.com/ponomarenko/ctxmedic/compare/v0.30.0...v0.30.1) (2026-12-23)
+
+
+### Documentation
+
+* add a GitHub Pages site with a home page and the rule docs ([#203](https://github.com/ponomarenko/ctxmedic/issues/203)) ([e7771c1](https://github.com/ponomarenko/ctxmedic/commit/e7771c14f93723f609e1419b04f1cc402fc93632))
+* fix the rule card path in CONTRIBUTING.md ([#201](https://github.com/ponomarenko/ctxmedic/issues/201)) ([491a8ca](https://github.com/ponomarenko/ctxmedic/commit/491a8ca32d0982ec90c0a870259cb53409f3f362))
+* verify the site in Google Search Console ([#204](https://github.com/ponomarenko/ctxmedic/issues/204)) ([b0f9bb9](https://github.com/ponomarenko/ctxmedic/commit/b0f9bb9886ff33f789ad8a274db7e7f68a1d56d4))
+
 ## [0.30.0](https://github.com/ponomarenko/ctxmedic/compare/v0.29.3...v0.30.0) (2026-12-23)
 
 
