@@ -65,6 +65,9 @@ describe("helpers", () => {
   it("similarity", () => {
     expect(similarity(shared, shared + "\nanother extra line here")).toBeGreaterThan(0.9);
     expect(similarity(shared, "totally different content here")).toBe(0);
+    const zh = "始终运行测试\n使用两个空格\n不要修改锁文件\n用英文写提交";
+    expect(similarity(zh, `${zh}\n删除文件前询问`)).toBe(0.8);
+    expect(similarity("yes\nno", "yes\nno")).toBe(0); // short Latin lines still say too little
   });
   it("secrets", () => {
     const t = `token = "ghp_${"x".repeat(36)}"\nOPENAI_API_KEY="Zq8vN3pL0aR7tY2mK9sD4fH6"`;
@@ -92,6 +95,34 @@ describe("duplicates", () => {
     expect(fs.readFileSync(path.join(root, "AGENTS.md"), "utf8")).toContain("Only in claude");
     const again = await examine(root, harnesses, { global: false });
     expect(again.findings.some((f) => f.ruleId === "WARN_DUPLICATE_RULES")).toBe(false);
+  });
+});
+
+describe("duplicates: merge", () => {
+  it("keeps short lines of the smaller file, and no unpaired code fence", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-dup-"));
+    fs.writeFileSync(path.join(root, "CLAUDE.md"), `${shared}\n\`\`\`\na plain block that makes this file the larger one\n\`\`\``);
+    fs.writeFileSync(path.join(root, "AGENTS.md"), `${shared}\nNo IE11\n先问我\n\`\`\`bash\nls\n\`\`\``);
+    const ex = await examine(root, harnesses, { global: false });
+    await applyFix(ex.findings.find((f) => f.ruleId === "WARN_DUPLICATE_RULES")!.fix!, { root });
+    const merged = fs.readFileSync(path.join(root, "AGENTS.md"), "utf8").split("## Merged from AGENTS.md")[1];
+    expect(merged).toBe("\n\nNo IE11\n先问我\nls\n");
+  });
+});
+
+describe("ERR_INVALID_SKILL trigger", () => {
+  it.each([
+    ["Deploys the service to production and checks its status.", true],
+    ["Deploys the service to production. Use when the user asks for a release.", false],
+    ["Розгортає сервіс у production. Використовуй, коли користувач просить реліз.", false],
+    ["将服务部署到生产环境。当用户要求发布新版本或者回滚服务时使用。", false],
+    ["部署服务", true], // too short in any language
+  ])("%s", async (description, flagged) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-skill-"));
+    fs.mkdirSync(path.join(root, ".claude/skills/deploy"), { recursive: true });
+    fs.writeFileSync(path.join(root, ".claude/skills/deploy/SKILL.md"), `---\nname: deploy\ndescription: ${description}\n---\nbody`);
+    const ex = await examine(root, harnesses, { global: false });
+    expect(ex.findings.some((f) => f.ruleId === "ERR_INVALID_SKILL")).toBe(flagged);
   });
 });
 

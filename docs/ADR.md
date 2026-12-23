@@ -1146,3 +1146,19 @@ Status: proposed (#13).
   warns for 30 days, then fails open to CE (ADR-057).
 - **Self-hosted first.** A hosted dashboard comes after the self-hosted server
   works for design partners.
+
+## ADR-061 Rules on non-English text: weigh characters, skip English wording
+Instruction files and skills are written in any language, although ctxmedic's
+own text is English (ADR-015).
+
+- **Length limits weigh characters.** A Chinese, Japanese or Korean character
+  counts as two (`textWidth`), in the 8-character line filter of ADR-010 and in
+  the 40-character minimum for skill descriptions. Before, short Chinese lines
+  were dropped and near-identical files scored 0.
+- **English wording checks skip other languages.** `ERR_INVALID_SKILL` looks for
+  "use", "when" and similar words. A description with non-ASCII letters is not
+  judged on them: a missed weak trigger costs less than a false finding on every
+  valid skill. Languages written in plain ASCII are still judged as English.
+- **The duplicate merge does not use the line filter.** The filter is for
+  comparing. The hub gets every line with a letter or digit that the larger file
+  lacks, except code fences.

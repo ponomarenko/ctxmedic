@@ -6,13 +6,12 @@ import { DUPLICATE_SIMILARITY, docsUrl, type Rule } from "./types.js";
 
 const Options = z.object({ similarity: z.number().gt(0).lt(1).default(DUPLICATE_SIMILARITY) });
 
-const norm = (text: string) =>
-  new Set(
-    text
-      .split("\n")
-      .map((l) => l.toLowerCase().replace(/\s+/g, " ").trim())
-      .filter((l) => l.length >= 8),
-  );
+const normLine = (l: string) => l.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Length where a Chinese, Japanese or Korean character counts as two: it says about as much as two Latin letters or more. */
+export const textWidth = (t: string) => t.length + (t.match(/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/gu)?.length ?? 0);
+
+const norm = (text: string) => new Set(text.split("\n").map(normLine).filter((l) => textWidth(l) >= 8));
 
 function jaccard(A: Set<string>, B: Set<string>): number {
   if (!A.size || !B.size) return 0;
@@ -50,11 +49,9 @@ const HUB = ".ai/INSTRUCTIONS.md";
  * lines that exist only in the smaller file are appended under a "merged" heading. */
 function hubFix(root: string, a: ScannedFile, b: ScannedFile): FixOp[] {
   const [big, small] = a.text!.length >= b.text!.length ? [a, b] : [b, a];
-  const have = norm(big.text!);
-  const extra = small.text!.split("\n").filter((l) => {
-    const n = l.toLowerCase().replace(/\s+/g, " ").trim();
-    return n.length >= 8 && !have.has(n);
-  });
+  const have = new Set(big.text!.split("\n").map(normLine));
+  // Short lines count here, unlike in `norm`. Code fences do not: one without its pair would swallow the rest of the file.
+  const extra = small.text!.split("\n").filter((l) => /[\p{L}\p{N}]/u.test(l) && !/^\s*(```|~~~)/.test(l) && !have.has(normLine(l)));
   let content = big.text!;
   if (extra.length) content += `\n\n## Merged from ${small.rel}\n\n${extra.join("\n")}\n`;
   const hub = path.join(root, HUB);

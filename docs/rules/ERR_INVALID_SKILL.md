@@ -14,6 +14,8 @@ Skills need valid frontmatter, a unique name and a description with a trigger.
 
 Harnesses discover skills by their YAML frontmatter and decide when to load them from `description`. A skill without frontmatter, with a bad or duplicate `name`, or with a description that never says when to use it, costs tokens and never helps.
 
+The trigger wording ("Use when …") is checked in English only. A description with non-ASCII letters, such as Ukrainian or Chinese, is checked for length (40 characters; a Chinese, Japanese or Korean character counts as two) but not for wording.
+
 ## Examples
 
 Bad:
