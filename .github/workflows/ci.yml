@@ -26,6 +26,8 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: node packages/cli/dist/index.js checkup . --json > /dev/null || [ $? -eq 1 ]
+      # The README badge shows this repo's current score. If this fails, paste the output of `checkup --badge`.
+      - run: badge=$(node packages/cli/dist/index.js checkup . --badge) && grep -qF -- "$badge" README.md
   # A job of its own: the branch rules require "test (20)" and "test (22)" by name.
   windows:
     runs-on: windows-latest

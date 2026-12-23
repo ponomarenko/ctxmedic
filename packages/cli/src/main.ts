@@ -74,10 +74,12 @@ const program = new Command()
 common(program.command("checkup [path]").description("examine AI configs and session logs, print clinical cards"))
   .option("--json", "print the full report as JSON")
   .option("--tokens", "show where the tokens of each instruction file go, by section type")
+  .addOption(new Option("--badge", "print a README badge with the project's own score (no home folder, no session logs)").conflicts(["json", "tokens"]))
   .addOption(new Option("--fail-on <level>", "exit 1 when there are findings at this level or above").choices(["critical", "warning", "info"]).default("critical"))
-  .action(async (dir: string | undefined, o: Common & { tokens?: boolean; failOn: "critical" | "warning" | "info" }) => {
-    const r = await checkup(ctx(dir, o)).catch(fail);
-    console.log(o.json ? JSON.stringify(r, null, 2) : o.tokens ? `${render.header(r)}\n${render.tokenBudget(r.patient.tokenBudget, r.lang)}\n` : render.report(r));
+  .action(async (dir: string | undefined, o: Common & { tokens?: boolean; badge?: boolean; failOn: "critical" | "warning" | "info" }) => {
+    // A badge must not depend on who runs it, and its narrower score stays out of the visit history.
+    const r = await checkup({ ...ctx(dir, o), ...(o.badge && { global: false, finops: false, record: false }) }).catch(fail);
+    console.log(o.badge ? render.badge(r.healthScore) : o.json ? JSON.stringify(r, null, 2) : o.tokens ? `${render.header(r)}\n${render.tokenBudget(r.patient.tokenBudget, r.lang)}\n` : render.report(r));
     // Exit 1 on findings at --fail-on or above, so CI and git hooks can gate on it; 2 is an error.
     const { resuscitation, therapy, preventive } = r.counts;
     const failing = { critical: resuscitation, warning: resuscitation + therapy, info: resuscitation + therapy + preventive }[o.failOn];

@@ -1,34 +1,35 @@
 # ctxmedic
 
+**Find out what your AI coding setup costs you, and fix it.** One command, 100% local.
+
 [![npm](https://img.shields.io/npm/v/ctxmedic)](https://www.npmjs.com/package/ctxmedic)
-[![downloads](https://img.shields.io/npm/dm/ctxmedic)](https://www.npmjs.com/package/ctxmedic)
 [![CI](https://github.com/ponomarenko/ctxmedic/actions/workflows/ci.yml/badge.svg)](https://github.com/ponomarenko/ctxmedic/actions/workflows/ci.yml)
-[![node](https://img.shields.io/node/v/ctxmedic)](https://www.npmjs.com/package/ctxmedic)
+[![ctxmedic health](https://img.shields.io/badge/ctxmedic%20health-100%2F100-brightgreen)](https://github.com/ponomarenko/ctxmedic)
 [![license](https://img.shields.io/badge/license-FSL--1.1--MIT-blue)](https://github.com/ponomarenko/ctxmedic/blob/main/LICENSE)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ponomarenko/ctxmedic/badge)](https://scorecard.dev/viewer/?uri=github.com/ponomarenko/ctxmedic)
-
-> The context medic for your AI coding setup: a linter, auto-fixer and
-> token-cost analyzer for `CLAUDE.md`, `AGENTS.md`, Cursor rules, skills and MCP configs.
-
-ctxmedic examines the AI configuration of a project like a doctor examines a
-patient. It reads your `CLAUDE.md`, `AGENTS.md`, Cursor/Windsurf/Copilot/Cline
-rules, skills and MCP configs, plus your local session logs, then gives you a
-**Health Score**, triaged **diagnoses**, and one-step **prescriptions** that
-save tokens and money.
-
-Works with Claude Code, Cursor, Windsurf, Codex CLI, OpenCode, GitHub Copilot
-and Cline. 100% local: nothing leaves your machine.
-
-**Why:** AI coding tools load your rules, skills and MCP tool schemas into every
-request. Bloated or duplicated `CLAUDE.md` files, broken links, leaked secrets and
-long sessions without `/compact` quietly cost tokens, money and answer quality.
-ctxmedic finds them, explains them, and fixes them safely.
 
 ```bash
 npx ctxmedic checkup
 ```
 
 ![ctxmedic checkup finds problems, treat RX-02 merges duplicated instruction files, and the score goes from 36 to 44](https://raw.githubusercontent.com/ponomarenko/ctxmedic/main/docs/assets/checkup.gif)
+
+Your AI coding tool loads your rules, skills and MCP tool schemas into every
+request, and long sessions send the whole history again at each step. ctxmedic
+reads those files and your local session logs, then gives you:
+
+- **A Health Score** from 0 to 100 for the project's AI setup.
+- **Diagnoses, with their cost where your logs show it:** bloated or duplicated `CLAUDE.md`
+  files, stale paths, leaked keys, unused MCP servers, sessions that outgrew `/compact`.
+- **Prescriptions:** what to change for each one. Some are one command, with a
+  backup and an undo.
+
+Works with **Claude Code, Cursor, Windsurf, Codex CLI, OpenCode, GitHub Copilot
+and Cline**. Token costs come from Claude Code and Codex CLI logs. No account, no
+telemetry, and [nothing is uploaded](#what-ctxmedic-reads-and-writes) unless you
+ask for an AI review.
+
+<details>
+<summary>Sample output as text</summary>
 
 Output for the demo project that [`scripts/demo.mjs`](scripts/demo.mjs) builds
 (trimmed to three of its 16 cards):
@@ -64,6 +65,8 @@ FinOps (30d, 12 sessions, 1,440 requests, prices as of 2026-11-03)
   Spend: $65.52  ·  run rate $65.52/mo  ·  cache hit 98%
 ```
 
+</details>
+
 **What the savings numbers mean.** Each estimate is computed from your own
 session logs and the price table in the package, not from a benchmark. On the
 author's 290 real sessions (Claude Code and Codex, 32 days), the detectors
@@ -85,7 +88,7 @@ ships. Details in [License](#license).
 |---|---|
 | `ctxmedic init [harness]` | Writes a starter instruction file that passes every rule (default `claude-code`; `--skill <name>` adds a `SKILL.md` template). Never overwrites; when another harness's file is already there, links to it instead of a second copy. |
 | `ctxmedic install <harness>` | Lets an agent run a checkup when you ask it to: a `ctxmedic` skill for Claude Code, a marked block in the instruction file for the others. `all` installs for every harness the project already uses. `ctxmedic uninstall <harness>` removes it. |
-| `ctxmedic checkup [path]` | Full examination. `--json` for machines. Exits 1 on 🔴 findings (CI gate), or at the level `--fail-on critical|warning|info` sets, and 2 when it cannot run. `--tokens` shows where each instruction file's tokens go (rules, examples, tables, prose, decoration) and what can be trimmed. |
+| `ctxmedic checkup [path]` | Full examination. `--json` for machines. Exits 1 on 🔴 findings (CI gate), or at the level `--fail-on critical|warning|info` sets, and 2 when it cannot run. `--tokens` shows where each instruction file's tokens go (rules, examples, tables, prose, decoration) and what can be trimmed. `--badge` prints a [README badge](#health-score-badge). |
 | `ctxmedic treat RX-01` | Apply one prescription. `--all`, `--dry-run`, `--force`, `-y`. |
 | `ctxmedic restore [backup\|latest]` | Undo a fix from `.ctxmedic/backups`. No argument lists backups. `--dry-run`, `--force`. |
 | `ctxmedic savings` | FinOps only: spend, run rate, cache hit ratio, savings. |
@@ -196,6 +199,17 @@ const { patient, findings } = await examine({ root: "." });
 The API follows semver from 1.0. Until then, a minor release may change it; the
 [changelog](CHANGELOG.md) says when.
 
+## Health Score badge
+
+```bash
+npx ctxmedic checkup --badge
+```
+
+prints Markdown for your README, like the badge at the top of this page. It scores
+the project's files only, without your home folder or session logs, so everyone who
+runs it on the same files gets the same score. The badge is a plain image link with the score
+in it: run the command again when the score changes.
+
 ## Diagnoses
 
 31 rules in four groups. The [rule index](docs/rules/README.md) lists every rule
@@ -273,6 +287,8 @@ npm package nobody reviewed.
 
 Secrets found in configs are always masked in output. To verify that the npm
 package was built from this repo by CI, run `npm audit signatures`.
+
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ponomarenko/ctxmedic/badge)](https://scorecard.dev/viewer/?uri=github.com/ponomarenko/ctxmedic)
 
 ## Development
 

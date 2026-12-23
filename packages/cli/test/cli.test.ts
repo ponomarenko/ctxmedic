@@ -35,6 +35,16 @@ describe("cli", () => {
     expect(ClinicalReport.parse(JSON.parse(r.stdout)).counts.resuscitation).toBe(0);
   });
 
+  it("checkup --badge prints one line of Markdown with the project's own score, and records no visit", () => {
+    const root = project({ "CLAUDE.md": "# Project\nUse pnpm." });
+    const own = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-home-"));
+    fs.mkdirSync(path.join(own, ".claude"));
+    fs.writeFileSync(path.join(own, ".claude/CLAUDE.md"), "See `src/missing.ts`.\n".repeat(3)); // must not count
+    const r = spawnSync(process.execPath, [bin, "checkup", ".", "--badge"], { cwd: root, encoding: "utf8", env: { ...process.env, CTXMEDIC_HOME: own } });
+    expect(r.stdout).toBe("[![ctxmedic health](https://img.shields.io/badge/ctxmedic%20health-100%2F100-brightgreen)](https://github.com/ponomarenko/ctxmedic)\n");
+    expect(fs.existsSync(path.join(own, ".ctxmedic/history.json"))).toBe(false);
+  });
+
   it("checkup --tokens shows the budget by section type, and --json carries it", () => {
     const md = "# Project 🚀\n- Use pnpm, never npm\n\n| a | b |\n|---|---|\n\n---\n";
     const root = project({ "CLAUDE.md": md });

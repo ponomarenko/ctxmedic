@@ -1162,3 +1162,13 @@ own text is English (ADR-015).
 - **The duplicate merge does not use the line filter.** The filter is for
   comparing. The hub gets every line with a letter or digit that the larger file
   lacks, except code fences.
+
+## ADR-062 Health Score badge: a static image link, project files only
+`checkup --badge` prints Markdown for a shields.io badge.
+
+- **Static, not live.** A live badge needs a server or a committed JSON file.
+  The score is in the image URL, so ctxmedic opens no connection (ADR-008); the
+  reader's browser loads the image. The score is as old as the last run. This
+  repository compares its badge with the real score in CI.
+- **Project files only.** The home folder and session logs differ per person, so
+  they are left out, and the visit is not recorded in the history.

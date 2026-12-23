@@ -17,9 +17,15 @@ function wrap(text: string, width: number, indent: string): string {
   return lines.join("\n" + indent);
 }
 
+const scoreColor = (score: number) => (score >= 90 ? "green" : score >= 70 ? "yellow" : "red");
+
+/** Markdown for a README badge. The score is part of the image URL; ctxmedic itself opens no connection. */
+export const badge = (score: number) =>
+  `[![ctxmedic health](https://img.shields.io/badge/ctxmedic%20health-${score}%2F100-${scoreColor(score).replace(/^green$/, "brightgreen")})](https://github.com/ponomarenko/ctxmedic)`;
+
 function bar(score: number): string {
   const full = Math.round(score / 5);
-  const color = score >= 90 ? pc.green : score >= 70 ? pc.yellow : pc.red;
+  const color = pc[scoreColor(score)];
   return color("█".repeat(full)) + pc.dim("░".repeat(20 - full));
 }
 
