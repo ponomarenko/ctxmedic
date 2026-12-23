@@ -1,5 +1,5 @@
 import path from "node:path";
-import { countTokens, redactSecrets } from "@ctxmedic/core";
+import { countTokens, redactSecrets, toPosix } from "@ctxmedic/core";
 import { ContextWindow, type Copy } from "./window.js";
 
 /**
@@ -162,6 +162,9 @@ export function resultText(content: unknown): string {
 
 const READERS = new Set(["cat", "nl", "head", "tail", "sed", "bat"]);
 
+/** One spelling per file: on Windows a joined path has `\\` where a logged absolute one may have `/`. */
+const located = (file: string, cwd?: string) => toPosix(cwd && !path.isAbsolute(file) ? path.join(cwd, file) : file);
+
 /**
  * The file and range a shell command reads, for agents that read through the shell (Codex). Handles `cat f`,
  * `nl -ba f`, `head -n 50 f`, `sed -n '1,200p' f` and `nl -ba f | sed -n '1,200p'`; anything else is not a read.
@@ -189,7 +192,7 @@ export function shellRead(command: string, cwd?: string): Pending | undefined {
   }
   if (!file) return undefined;
   const range = [tool, ...args.filter((a) => a !== file), ...(second ?? [])].join(" ");
-  return { path: cwd && !path.isAbsolute(file) ? path.join(cwd, file) : file, range };
+  return { path: located(file, cwd), range };
 }
 
 /** Files an `apply_patch` body touches (`*** Update File: x`, `*** Add File: x`, `*** Delete File: x`). */
@@ -197,7 +200,7 @@ export function patchedFiles(patch: string, cwd?: string): string[] {
   const out: string[] = [];
   for (const line of patch.split("\n")) {
     const m = /^\*\*\* (?:Update|Add|Delete) File: (.+)$/.exec(line.trim());
-    if (m) out.push(cwd && !path.isAbsolute(m[1]!) ? path.join(cwd, m[1]!) : m[1]!);
+    if (m) out.push(located(m[1]!, cwd));
   }
   return out;
 }

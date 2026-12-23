@@ -60,7 +60,7 @@ describe("restore", () => {
   it("restores the original absolute symlink", async () => {
     const before = state(root);
     await applyFix(await fixFor((f) => f.ruleId === "ERR_BROKEN_LINK"), { root });
-    expect(fs.readlinkSync(path.join(root, ".cursor/rules/a.mdc"))).toBe("../../rules.mdc");
+    expect(fs.readlinkSync(path.join(root, ".cursor/rules/a.mdc"))).toBe(path.join("..", "..", "rules.mdc"));
     await restoreBackup("latest", { root });
     expect(state(root)).toEqual(before);
   });

@@ -10,7 +10,7 @@ export function fixture() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-sl-"));
   const state = path.join(home, ".ctxmedic");
   fs.mkdirSync(state);
-  const visit = (root: string, healthScore: number, resuscitation = 0) => ({ at: at(9), root, healthScore, counts: { resuscitation, therapy: 1, preventive: 2 }, potentialMonthlySavingsUsd: 0 });
+  const visit = (root: string, healthScore: number, resuscitation = 0) => ({ at: at(9), root: path.resolve(root), healthScore, counts: { resuscitation, therapy: 1, preventive: 2 }, potentialMonthlySavingsUsd: 0 });
   fs.writeFileSync(path.join(state, "history.json"), JSON.stringify([visit("/p", 70), visit("/other", 10), visit("/p", 82, 2)]));
   const session = (end: string, costUsd: number) => ({ mtimeMs: 0, size: 0, stats: { end, models: { "claude-sonnet-5-5": { costUsd } } } });
   fs.writeFileSync(

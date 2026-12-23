@@ -114,7 +114,7 @@ describe("cli", () => {
     const root = empty();
     for (const id of ["codex", "claude-code", "copilot"]) expect(init(root, id).status).toBe(0);
     expect(fs.readlinkSync(path.join(root, "CLAUDE.md"))).toBe("AGENTS.md");
-    expect(fs.readlinkSync(path.join(root, ".github/copilot-instructions.md"))).toBe("../AGENTS.md");
+    expect(fs.readlinkSync(path.join(root, ".github/copilot-instructions.md"))).toBe(path.join("..", "AGENTS.md"));
     expect(score(root)).toEqual({ score: 100, findings: [] });
     fs.writeFileSync(path.join(root, "AGENTS.md"), "mine\n");
     expect(init(root, "codex").stdout).toContain("already exists");

@@ -102,7 +102,7 @@ export { score, ids };
     );
     const program = ts.createProgram([file], { lib: ["lib.es2022.d.ts", "lib.dom.d.ts"], module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, target: ts.ScriptTarget.ES2022, strict: true, noEmit: true, skipLibCheck: false, types: [] });
     const resolved = ts.resolveModuleName("ctxmedic", file, program.getCompilerOptions(), ts.sys).resolvedModule?.resolvedFileName;
-    expect(resolved).toBe(path.join(installed, "dist/api.d.ts"));
+    expect(path.normalize(resolved!)).toBe(path.join(installed, "dist/api.d.ts"));
     const errors = ts.getPreEmitDiagnostics(program).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
     expect(errors).toEqual([]);
   }, 60_000); // a TypeScript program over zod and the bundled declarations: ~1 s here, over 5 s on busy CI runners

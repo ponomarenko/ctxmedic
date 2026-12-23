@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
-import { Capabilities, capabilities } from "@ctxmedic/core";
+import { Capabilities, capabilities, toPosix } from "@ctxmedic/core";
 
 // "No network" is a promise (#82, ADR-051): these tests check it on the bundle that ships, not on intentions.
 const pkg = fileURLToPath(new URL("..", import.meta.url));
@@ -48,6 +48,8 @@ function networkUse(file: string): string[] {
   return found;
 }
 
+const fromRepo = (f: string) => toPosix(path.relative(repo, path.resolve(pkg, f)));
+
 describe("network (#82)", () => {
   beforeAll(() => {
     // Its own output folder, so the build does not race the other CLI tests' build of dist/.
@@ -57,7 +59,7 @@ describe("network (#82)", () => {
   }, 60_000);
 
   it("no bundled module but those the network capabilities name can open a connection", () => {
-    const inputs = Object.keys(meta.inputs).map((f) => path.relative(repo, path.resolve(pkg, f)));
+    const inputs = Object.keys(meta.inputs).map(fromRepo);
     expect(inputs.length).toBeGreaterThan(30);
     expect(inputs).toContain("packages/clinical/src/ai.ts");
     const offenders = inputs.filter((f) => !f.startsWith("node_modules/")).flatMap((f) => networkUse(path.join(repo, f)).map((u) => `${f}: ${u}`));
@@ -70,7 +72,7 @@ describe("network (#82)", () => {
     const externals = new Map<string, Set<string>>();
     for (const [file, input] of Object.entries(meta.inputs))
       for (const i of input.imports ?? [])
-        if (i.external && !i.path.startsWith("node:") && !builtinModules.includes(i.path)) externals.set(i.path, (externals.get(i.path) ?? new Set()).add(path.relative(repo, path.resolve(pkg, file))));
+        if (i.external && !i.path.startsWith("node:") && !builtinModules.includes(i.path)) externals.set(i.path, (externals.get(i.path) ?? new Set()).add(fromRepo(file)));
     expect([...externals.keys()].sort()).toEqual(EXTERNALS);
     for (const [name, importers] of externals)
       if (NETWORK_PACKAGES.has(name.split("/").slice(0, 2).join("/"))) for (const f of importers) expect(allowed, `${name} imported by ${f}`).toContain(f);
