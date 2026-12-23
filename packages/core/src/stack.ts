@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { toPosix } from "./paths.js";
 import { parse as parseToml } from "smol-toml";
 import { parseJsonLoose } from "./parse.js";
 
@@ -111,7 +112,7 @@ export function detectStack(root: string): Stack {
         if (text === undefined) continue;
         const { eco, names } = reader(text);
         stack.ecosystems.add(eco);
-        stack.manifests.push(path.relative(root, path.join(dir, e.name)));
+        stack.manifests.push(toPosix(path.relative(root, path.join(dir, e.name))));
         for (const n of names) if (n) stack.packages.add(`${PREFIX[eco]}:${n.toLowerCase()}`);
       }
     }

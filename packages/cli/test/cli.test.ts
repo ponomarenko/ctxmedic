@@ -24,7 +24,7 @@ const snapshot = (root: string) => fs.readdirSync(root, { recursive: true, encod
 
 beforeAll(() => {
   // Rebuild so the test runs the current source, not a stale dist/.
-  execFileSync("pnpm", ["exec", "tsup"], { cwd: pkg, stdio: "ignore", env: { ...process.env, CTXMEDIC_NO_DTS: "1" } });
+  execFileSync(process.execPath, [path.join(pkg, "../../node_modules/tsup/dist/cli-default.js")], { cwd: pkg, stdio: "ignore", env: { ...process.env, CTXMEDIC_NO_DTS: "1" } });
   home = fs.mkdtempSync(path.join(os.tmpdir(), "ctxmedic-home-"));
 }, 60_000);
 

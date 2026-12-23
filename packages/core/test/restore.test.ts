@@ -1,7 +1,8 @@
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyFix, examine, listBackups, restoreBackup, type Finding } from "@ctxmedic/core";
 import { harnesses } from "@ctxmedic/harnesses";
 
@@ -33,6 +34,19 @@ beforeEach(() => {
 });
 
 describe("restore", () => {
+  it("refuses a symlink fix before touching any file when symlinks are not allowed (Windows)", async () => {
+    const before = state(root);
+    const fix = await fixFor((f) => f.ruleId === "WARN_DUPLICATE_RULES");
+    const symlink = vi.spyOn(fsp, "symlink").mockRejectedValue(Object.assign(new Error("EPERM"), { code: "EPERM" }));
+    try {
+      await expect(applyFix(fix, { root })).rejects.toThrow(/Developer Mode/);
+    } finally {
+      symlink.mockRestore();
+    }
+    expect(state(root)).toEqual(before);
+    expect(await listBackups(root)).toEqual([]);
+  });
+
   it("undoes the duplicate-rules fix byte for byte", async () => {
     const before = state(root);
     await applyFix(await fixFor((f) => f.ruleId === "WARN_DUPLICATE_RULES"), { root });

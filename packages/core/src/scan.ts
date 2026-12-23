@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import picomatch from "picomatch";
-import { homeDir } from "./paths.js";
+import { homeDir, toPosix } from "./paths.js";
 import { countTokens } from "./tokens.js";
 import type { FileRole, HarnessProfile, ScannedFile } from "./schema.js";
 
@@ -80,7 +80,7 @@ async function expand(base: string, pattern: string): Promise<Entry[]> {
   await walk(path.join(base, prefix), 0, new Set(), found);
   const match = picomatch(pattern, { dot: true });
   // Broken links inside a walked config dir are always relevant, even if they cannot match the file pattern.
-  return found.filter((e) => e.broken || e.loop || match(path.relative(base, e.abs).split(path.sep).join("/")));
+  return found.filter((e) => e.broken || e.loop || match(toPosix(path.relative(base, e.abs))));
 }
 
 export interface ScanOptions {
@@ -121,10 +121,11 @@ export async function scan(root: string, profiles: HarnessProfile[], opts: ScanO
                 /* unreadable: keep entry without text */
               }
             }
-            const inRoot = !path.relative(root, e.abs).startsWith("..");
+            const fromRoot = path.relative(root, e.abs);
+            const inRoot = !fromRoot.startsWith("..") && !path.isAbsolute(fromRoot); // absolute: another Windows drive
             byPath.set(e.abs, {
               path: e.abs,
-              rel: inRoot ? path.relative(root, e.abs) : "~/" + path.relative(home, e.abs),
+              rel: inRoot ? toPosix(fromRoot) : "~/" + toPosix(path.relative(home, e.abs)),
               scope,
               role,
               harnesses: [h.id],

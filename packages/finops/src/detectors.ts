@@ -1,5 +1,5 @@
 import path from "node:path";
-import { countTokens, finopsMeta, mcpServers, parseFrontmatter, type FinId, type FinOptionsOf, type Finding, type RuleMeta, type ScannedFile } from "@ctxmedic/core";
+import { countTokens, finopsMeta, mcpServers, parseFrontmatter, toPosix, type FinId, type FinOptionsOf, type Finding, type RuleMeta, type ScannedFile } from "@ctxmedic/core";
 import { cachedCost, carriedCost, costOf, lighterModel, priceOf, share1hOf } from "./pricing.js";
 import type { SessionStats } from "./parsers.js";
 import { skillName } from "./skills.js";
@@ -152,7 +152,7 @@ export const cacheMiss = detector("FIN_CACHE_MISS", ({ sessions, days }, { minHi
 /** Where a path is shown from: project-relative inside the project, as logged elsewhere. */
 const shown = (root: string, p: string) => {
   const rel = path.relative(root, p);
-  return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel : p;
+  return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? toPosix(rel) : p;
 };
 
 export const repeatedRead = detector("FIN_REPEATED_READ", ({ sessions, days, root }, { minRepeats }) => {

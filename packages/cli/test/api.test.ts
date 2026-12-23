@@ -28,7 +28,7 @@ function run(code: string, env: Record<string, string> = {}) {
 beforeAll(() => {
   fs.rmSync(consumer, { recursive: true, force: true });
   const out = path.join(installed, "dist");
-  execFileSync("pnpm", ["exec", "tsup", "--out-dir", out], { cwd: pkg, stdio: "ignore" });
+  execFileSync(process.execPath, [path.join(pkg, "../../node_modules/tsup/dist/cli-default.js"), "--out-dir", out], { cwd: pkg, stdio: "ignore" });
   // The files npm would publish that the API needs: package.json (exports) and schema.json.
   for (const f of ["package.json", "schema.json"]) fs.copyFileSync(path.join(pkg, f), path.join(installed, f));
   // A package of its own: without it the nearest package.json is ctxmedic's, and "ctxmedic" would resolve to

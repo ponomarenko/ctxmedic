@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { dirtyFiles } from "./git.js";
+import { toPosix } from "./paths.js";
 import { BackupManifest, FixPlan, type FixAfter } from "./schema.js";
 
 export interface FixResult {
@@ -50,8 +51,19 @@ export async function applyFix(planIn: FixPlan, opts: FixOptions): Promise<FixRe
   );
   const manifest: BackupManifest = { title: plan.title, createdAt: new Date().toISOString(), entries: [] };
   await fs.mkdir(backupDir, { recursive: true });
+  if (plan.ops.some((o) => o.kind === "symlink")) {
+    // Try one before touching any file: Windows allows symlinks only to administrators or in Developer Mode.
+    const probe = path.join(backupDir, ".symlink-probe");
+    try {
+      await fs.symlink("manifest.json", probe);
+      await fs.rm(probe);
+    } catch (e) {
+      await fs.rm(backupDir, { recursive: true, force: true });
+      throw new FixRefusedError(`cannot create symlinks here (${(e as NodeJS.ErrnoException).code}); on Windows, turn on Developer Mode and try again`);
+    }
+  }
   for (const t of new Set(targets)) {
-    const rel = outside(root, t) ? path.join("_outside", t) : path.relative(root, t);
+    const rel = outside(root, t) ? path.join("_outside", t.replace(":", "")) : path.relative(root, t);
     let st;
     try {
       st = await fs.lstat(t);
@@ -137,10 +149,10 @@ export async function restoreBackup(idIn: string, opts: Omit<FixOptions, "global
     if (e.backup && outside(dir, path.resolve(dir, e.backup))) throw new FixRefusedError(`invalid backup entry ${e.backup}`);
     if (opts.force) continue;
     if (!e.after) throw new FixRefusedError(`backup ${info.id} does not record what the fix wrote; use --force to restore anyway`);
-    if (!(await unchanged(e.path, e.after))) throw new FixRefusedError(`${path.relative(root, e.path)} changed after the fix; use --force to overwrite it`);
+    if (!(await unchanged(e.path, e.after))) throw new FixRefusedError(`${toPosix(path.relative(root, e.path))} changed after the fix; use --force to overwrite it`);
   }
 
-  const restored = manifest.entries.map((e) => `${e.existed ? "restore" : "remove "} ${path.relative(root, e.path)}`);
+  const restored = manifest.entries.map((e) => `${e.existed ? "restore" : "remove "} ${toPosix(path.relative(root, e.path))}`);
   if (opts.dryRun) return { id: info.id, title: info.title, restored, dryRun: true };
   for (const e of manifest.entries) {
     await fs.rm(e.path, { force: true });
