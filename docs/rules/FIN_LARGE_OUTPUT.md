@@ -6,7 +6,7 @@ description: "Test runners, installs and builds print thousands of lines that st
 
 Trim long command output before it enters context.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Logorrhea |
 | Type | `suggestion` |
@@ -78,4 +78,4 @@ Put the habit in the agent's instructions so it applies to every session.
 { "rules": { "FIN_LARGE_OUTPUT": "off" } }
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

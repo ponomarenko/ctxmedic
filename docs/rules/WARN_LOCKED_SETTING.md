@@ -6,7 +6,7 @@ description: "A cloned repository or a pull request could switch off secret chec
 
 Project config cannot turn off or hide security rules.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Tampered Chart |
 | Type | `problem` |

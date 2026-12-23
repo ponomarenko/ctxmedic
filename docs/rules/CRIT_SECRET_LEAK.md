@@ -6,7 +6,7 @@ description: "MCP configs and instruction files often carry API keys in plain te
 
 Do not store secrets in plain text in AI configs.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Credential Hemorrhage |
 | Type | `problem` |
@@ -50,4 +50,4 @@ ctxmedic checkup --unlock CRIT_SECRET_LEAK
 
 With the rule unlocked, project settings apply as usual, e.g. `<!-- ctxmedic-disable CRIT_SECRET_LEAK -- fake key for tests -->`.
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

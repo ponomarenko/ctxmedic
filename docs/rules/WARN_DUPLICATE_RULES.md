@@ -6,7 +6,7 @@ description: "Copies of one instruction file for several AI tools drift apart. H
 
 Do not keep near-identical instruction files for different harnesses.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Instruction Duplication Syndrome |
 | Type | `suggestion` |
@@ -52,4 +52,4 @@ For one file, anywhere in a Markdown file the finding points at:
 <!-- ctxmedic-disable WARN_DUPLICATE_RULES -- reason -->
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

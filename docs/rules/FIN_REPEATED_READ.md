@@ -6,7 +6,7 @@ description: "Agents often read an unchanged file twice in one session. What the
 
 Do not read the same unchanged file twice in one session.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Perseveration |
 | Type | `suggestion` |
@@ -78,4 +78,4 @@ How to fix it:
 { "rules": { "FIN_REPEATED_READ": "off" } }
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

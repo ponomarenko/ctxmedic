@@ -9,39 +9,79 @@ examples, options and how to turn it off, in the spirit of ESLint's rule docs.
 In the terminal: `ctxmedic explain <RULE>`.
 Rules with `FIN_` read your local session logs; the others read config files.
 
-| Rule | Checks | Type | Auto-fix | Options |
-|---|---|---|---|---|
-| [`ERR_BROKEN_LINK`](ERR_BROKEN_LINK.md) | Symlinked configs must point to an existing target, without loops or absolute paths | `problem` | ✔ |  |
-| [`WARN_CONTEXT_BLOAT`](WARN_CONTEXT_BLOAT.md) | Limit the tokens a harness loads at session start | `suggestion` |  | ✔ |
-| [`WARN_DUPLICATE_RULES`](WARN_DUPLICATE_RULES.md) | Do not keep near-identical instruction files for different harnesses | `suggestion` | ✔ | ✔ |
-| [`ERR_INVALID_SKILL`](ERR_INVALID_SKILL.md) | Skills need valid frontmatter, a unique name and a description with a trigger | `problem` |  |  |
-| [`CRIT_SECRET_LEAK`](CRIT_SECRET_LEAK.md) | Do not store secrets in plain text in AI configs | `problem` |  |  |
-| [`INFO_UNSUPPORTED_SYNTAX`](INFO_UNSUPPORTED_SYNTAX.md) | Flag directives a harness does not understand | `suggestion` |  |  |
-| [`INFO_UNUSED_DISABLE`](INFO_UNUSED_DISABLE.md) | Remove ctxmedic-disable comments that silence nothing | `suggestion` |  |  |
-| [`WARN_LOCKED_SETTING`](WARN_LOCKED_SETTING.md) | Project config cannot turn off or hide security rules | `problem` |  |  |
-| [`WARN_STALE_REFERENCE`](WARN_STALE_REFERENCE.md) | Paths and scripts named in instructions must exist | `problem` |  | ✔ |
-| [`WARN_REPEATED_INSTRUCTION`](WARN_REPEATED_INSTRUCTION.md) | Do not repeat an instruction in the files a harness loads together | `suggestion` | ✔ | ✔ |
-| [`INFO_NO_EFFECT_INSTRUCTION`](INFO_NO_EFFECT_INSTRUCTION.md) | Replace instructions the agent cannot act on with concrete, checkable ones | `suggestion` |  | ✔ |
-| [`WARN_SKILL_BUDGET`](WARN_SKILL_BUDGET.md) | Keep skill bodies small and skill descriptions short and distinct | `suggestion` |  | ✔ |
-| [`INFO_SKILL_STRUCTURE`](INFO_SKILL_STRUCTURE.md) | Give procedure skills numbered steps, result checks and error recovery | `suggestion` |  | ✔ |
-| [`WARN_TOOLCHAIN_OVERLAP`](WARN_TOOLCHAIN_OVERLAP.md) | Leave formatting and lint rules to the tools that enforce them | `suggestion` |  | ✔ |
-| [`INFO_OFF_STACK_INSTRUCTION`](INFO_OFF_STACK_INSTRUCTION.md) | Drop instructions about languages and frameworks the project does not use | `suggestion` |  | ✔ |
-| [`INFO_PATH_SCOPED_INSTRUCTION`](INFO_PATH_SCOPED_INSTRUCTION.md) | Move instructions for one folder into that harness's folder-scoped rules | `suggestion` |  | ✔ |
-| [`FIN_BLOAT_IGNORE`](FIN_BLOAT_IGNORE.md) | Keep build output and lockfiles out of the AI index with an ignore file | `suggestion` | ✔ |  |
-| [`FIN_UNUSED_MCP`](FIN_UNUSED_MCP.md) | Remove MCP servers that are never called | `suggestion` |  | ✔ |
-| [`FIN_MODEL_OVERKILL`](FIN_MODEL_OVERKILL.md) | Route one-shot tasks to a cheaper model | `suggestion` |  | ✔ |
-| [`FIN_CONTEXT_SNOWBALL`](FIN_CONTEXT_SNOWBALL.md) | Compact or clear long sessions | `suggestion` |  | ✔ |
-| [`FIN_CACHE_MISS`](FIN_CACHE_MISS.md) | Keep the prompt cache warm | `suggestion` |  | ✔ |
-| [`FIN_REPEATED_READ`](FIN_REPEATED_READ.md) | Do not read the same unchanged file twice in one session | `suggestion` |  | ✔ |
-| [`FIN_REPEATED_COMMAND`](FIN_REPEATED_COMMAND.md) | Do not re-run a command when nothing changed since its last run | `suggestion` |  | ✔ |
-| [`FIN_REPEATED_FETCH`](FIN_REPEATED_FETCH.md) | Do not fetch the same URL twice in one session | `suggestion` |  | ✔ |
-| [`FIN_COMPACTION_REREAD`](FIN_COMPACTION_REREAD.md) | Keep what compaction loses: files read again after it | `suggestion` |  | ✔ |
-| [`FIN_LARGE_OUTPUT`](FIN_LARGE_OUTPUT.md) | Trim long command output before it enters context | `suggestion` |  | ✔ |
-| [`FIN_LARGE_READ`](FIN_LARGE_READ.md) | Read the lines you need, not whole large files | `suggestion` |  | ✔ |
-| [`FIN_LARGE_IMAGE`](FIN_LARGE_IMAGE.md) | Downscale or crop screenshots before sending them | `suggestion` |  | ✔ |
-| [`FIN_REPEATED_SKILL`](FIN_REPEATED_SKILL.md) | Do not load the same skill twice in one session | `suggestion` |  | ✔ |
-| [`FIN_UNUSED_SKILL`](FIN_UNUSED_SKILL.md) | Remove skills that are never used | `suggestion` |  |  |
-| [`FIN_COSTLY_SKILL`](FIN_COSTLY_SKILL.md) | Rewrite skills that cost far more per use than the others | `suggestion` |  | ✔ |
+## Safety
+
+- [API keys leaked in CLAUDE.md, AGENTS.md and MCP configs](CRIT_SECRET_LEAK.md)\
+  `CRIT_SECRET_LEAK`: Do not store secrets in plain text in AI configs.
+- [Broken CLAUDE.md and AGENTS.md symlinks](ERR_BROKEN_LINK.md)\
+  `ERR_BROKEN_LINK`: Symlinked configs must point to an existing target, without loops or absolute paths. Has an auto-fix.
+- [Project config cannot turn off security rules](WARN_LOCKED_SETTING.md)\
+  `WARN_LOCKED_SETTING`: Project config cannot turn off or hide security rules.
+
+## Size
+
+- [CLAUDE.md is too long: context bloat at startup](WARN_CONTEXT_BLOAT.md)\
+  `WARN_CONTEXT_BLOAT`: Limit the tokens a harness loads at session start.
+- [Duplicate CLAUDE.md, AGENTS.md and .cursorrules](WARN_DUPLICATE_RULES.md)\
+  `WARN_DUPLICATE_RULES`: Do not keep near-identical instruction files for different harnesses. Has an auto-fix.
+- [Skills that are too large or overlap](WARN_SKILL_BUDGET.md)\
+  `WARN_SKILL_BUDGET`: Keep skill bodies small and skill descriptions short and distinct.
+- [Missing .cursorignore or .codeiumignore](FIN_BLOAT_IGNORE.md)\
+  `FIN_BLOAT_IGNORE`: Keep build output and lockfiles out of the AI index with an ignore file. Has an auto-fix.
+
+## Content
+
+- [Why an agent skill never loads: invalid SKILL.md](ERR_INVALID_SKILL.md)\
+  `ERR_INVALID_SKILL`: Skills need valid frontmatter, a unique name and a description with a trigger.
+- [@import, globs and alwaysApply in the wrong tool](INFO_UNSUPPORTED_SYNTAX.md)\
+  `INFO_UNSUPPORTED_SYNTAX`: Flag directives a harness does not understand.
+- [Unused ctxmedic-disable comments](INFO_UNUSED_DISABLE.md)\
+  `INFO_UNUSED_DISABLE`: Remove ctxmedic-disable comments that silence nothing.
+- [Stale paths and scripts in CLAUDE.md](WARN_STALE_REFERENCE.md)\
+  `WARN_STALE_REFERENCE`: Paths and scripts named in instructions must exist.
+- [Repeated instructions in CLAUDE.md and AGENTS.md](WARN_REPEATED_INSTRUCTION.md)\
+  `WARN_REPEATED_INSTRUCTION`: Do not repeat an instruction in the files a harness loads together. Has an auto-fix.
+- [Vague CLAUDE.md instructions that do nothing](INFO_NO_EFFECT_INSTRUCTION.md)\
+  `INFO_NO_EFFECT_INSTRUCTION`: Replace instructions the agent cannot act on with concrete, checkable ones.
+- [How to structure a SKILL.md procedure](INFO_SKILL_STRUCTURE.md)\
+  `INFO_SKILL_STRUCTURE`: Give procedure skills numbered steps, result checks and error recovery.
+- [CLAUDE.md rules your linter already enforces](WARN_TOOLCHAIN_OVERLAP.md)\
+  `WARN_TOOLCHAIN_OVERLAP`: Leave formatting and lint rules to the tools that enforce them.
+- [Instructions for a stack your project does not use](INFO_OFF_STACK_INSTRUCTION.md)\
+  `INFO_OFF_STACK_INSTRUCTION`: Drop instructions about languages and frameworks the project does not use.
+- [Folder-specific rules in the root CLAUDE.md](INFO_PATH_SCOPED_INSTRUCTION.md)\
+  `INFO_PATH_SCOPED_INSTRUCTION`: Move instructions for one folder into that harness's folder-scoped rules.
+
+## Session spend
+
+- [Unused MCP servers cost tokens on every request](FIN_UNUSED_MCP.md)\
+  `FIN_UNUSED_MCP`: Remove MCP servers that are never called.
+- [Expensive models on one-shot tasks](FIN_MODEL_OVERKILL.md)\
+  `FIN_MODEL_OVERKILL`: Route one-shot tasks to a cheaper model.
+- [Long sessions without /compact or /clear](FIN_CONTEXT_SNOWBALL.md)\
+  `FIN_CONTEXT_SNOWBALL`: Compact or clear long sessions.
+- [Low prompt cache hit ratio](FIN_CACHE_MISS.md)\
+  `FIN_CACHE_MISS`: Keep the prompt cache warm.
+- [Agent reads the same file again](FIN_REPEATED_READ.md)\
+  `FIN_REPEATED_READ`: Do not read the same unchanged file twice in one session.
+- [Agent re-runs the same command](FIN_REPEATED_COMMAND.md)\
+  `FIN_REPEATED_COMMAND`: Do not re-run a command when nothing changed since its last run.
+- [Agent fetches the same URL twice](FIN_REPEATED_FETCH.md)\
+  `FIN_REPEATED_FETCH`: Do not fetch the same URL twice in one session.
+- [Files read again after compaction](FIN_COMPACTION_REREAD.md)\
+  `FIN_COMPACTION_REREAD`: Keep what compaction loses: files read again after it.
+- [Long command output fills the context](FIN_LARGE_OUTPUT.md)\
+  `FIN_LARGE_OUTPUT`: Trim long command output before it enters context.
+- [Whole-file reads that waste tokens](FIN_LARGE_READ.md)\
+  `FIN_LARGE_READ`: Read the lines you need, not whole large files.
+- [Screenshot token cost in AI coding sessions](FIN_LARGE_IMAGE.md)\
+  `FIN_LARGE_IMAGE`: Downscale or crop screenshots before sending them.
+- [Same skill loaded twice in one session](FIN_REPEATED_SKILL.md)\
+  `FIN_REPEATED_SKILL`: Do not load the same skill twice in one session.
+- [Unused agent skills cost tokens in every session](FIN_UNUSED_SKILL.md)\
+  `FIN_UNUSED_SKILL`: Remove skills that are never used.
+- [Agent skills that cost too much per use](FIN_COSTLY_SKILL.md)\
+  `FIN_COSTLY_SKILL`: Rewrite skills that cost far more per use than the others.
 
 ## Configuring rules
 

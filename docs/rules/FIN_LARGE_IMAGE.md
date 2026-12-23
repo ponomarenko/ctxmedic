@@ -6,7 +6,7 @@ description: "A full-screen screenshot costs about 1,500 tokens and stays in con
 
 Downscale or crop screenshots before sending them.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Hyperopia |
 | Type | `suggestion` |
@@ -70,4 +70,4 @@ How to fix it:
 { "rules": { "FIN_LARGE_IMAGE": "off" } }
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

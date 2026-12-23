@@ -6,7 +6,7 @@ description: "Copied instruction files name languages and frameworks the project
 
 Drop instructions about languages and frameworks the project does not use.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Transplant Rejection |
 | Type | `suggestion` |
@@ -84,4 +84,4 @@ For one line, on the line before it:
 <!-- ctxmedic-disable-next-line INFO_OFF_STACK_INSTRUCTION -- the Python SDK lives in another repo -->
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

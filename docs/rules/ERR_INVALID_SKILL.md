@@ -6,7 +6,7 @@ description: "An agent finds a skill by its frontmatter and description. How to 
 
 Skills need valid frontmatter, a unique name and a description with a trigger.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Skill Amnesia |
 | Type | `problem` |
@@ -58,4 +58,4 @@ For one file, anywhere in a Markdown file the finding points at:
 <!-- ctxmedic-disable ERR_INVALID_SKILL -- reason -->
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

@@ -6,7 +6,7 @@ description: "Cached input costs about a tenth of fresh input. How to spot a col
 
 Keep the prompt cache warm.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Prompt Cache Thrashing |
 | Type | `suggestion` |
@@ -54,4 +54,4 @@ For one file, anywhere in a Markdown file the finding points at:
 <!-- ctxmedic-disable FIN_CACHE_MISS -- reason -->
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

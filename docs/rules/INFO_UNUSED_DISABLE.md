@@ -6,7 +6,7 @@ description: "A ctxmedic-disable comment that silences nothing can hide the next
 
 Remove ctxmedic-disable comments that silence nothing.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Phantom Prescription |
 | Type | `suggestion` |
@@ -45,4 +45,4 @@ For the whole project, in `ctxmedic.config.json`:
 { "rules": { "INFO_UNUSED_DISABLE": "off" } }
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

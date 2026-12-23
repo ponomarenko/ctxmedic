@@ -6,7 +6,7 @@ description: "A dead or circular symlink leaves an AI coding agent without its i
 
 Symlinked configs must point to an existing target, without loops or absolute paths.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Symlink Necrosis |
 | Type | `problem` |
@@ -51,4 +51,4 @@ For one file, anywhere in a Markdown file the finding points at:
 <!-- ctxmedic-disable ERR_BROKEN_LINK -- reason -->
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

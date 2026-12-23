@@ -6,7 +6,7 @@ description: "Agents re-run tests, builds and git log when nothing changed, and 
 
 Do not re-run a command when nothing changed since its last run.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Checking Compulsion |
 | Type | `suggestion` |
@@ -76,4 +76,4 @@ How to fix it:
 { "rules": { "FIN_REPEATED_COMMAND": "off" } }
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

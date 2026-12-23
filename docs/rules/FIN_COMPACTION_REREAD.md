@@ -6,7 +6,7 @@ description: "After compaction an agent reads the same files again, and you pay 
 
 Keep what compaction loses: files read again after it.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Retrograde Amnesia |
 | Type | `suggestion` |
@@ -76,4 +76,4 @@ How to fix it:
 { "rules": { "FIN_COMPACTION_REREAD": "off" } }
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

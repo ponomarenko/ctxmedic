@@ -6,7 +6,7 @@ description: "The same instruction in two files that load together is paid for t
 
 Do not repeat an instruction in the files a harness loads together.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Echolalia |
 | Type | `suggestion` |
@@ -79,4 +79,4 @@ For one repeat, on the line before it:
 <!-- ctxmedic-disable-next-line WARN_REPEATED_INSTRUCTION -- repeated on purpose for emphasis -->
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

@@ -6,7 +6,7 @@ description: "Loading a skill again adds a second copy of its whole body to the 
 
 Do not load the same skill twice in one session.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Relapse |
 | Type | `suggestion` |
@@ -67,4 +67,4 @@ How to fix it:
 { "rules": { "FIN_REPEATED_SKILL": "off" } }
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

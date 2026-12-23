@@ -6,7 +6,7 @@ description: "When a file moves or a script is renamed, agent instructions still
 
 Paths and scripts named in instructions must exist.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Phantom Limb |
 | Type | `problem` |
@@ -71,4 +71,4 @@ For one reference, on the line before it:
 <!-- ctxmedic-disable-next-line WARN_STALE_REFERENCE -- created by the setup script -->
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

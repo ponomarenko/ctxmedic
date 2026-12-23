@@ -152,10 +152,12 @@ describe("inline disable comments", () => {
 describe("rule meta", () => {
   it("every rule and FIN_* detector has a description and a docs page that lists its options", () => {
     const all = allRuleMeta().map(([id, meta]) => [id, meta] as const);
+    const index = fs.readFileSync(path.join(__dirname, "../../../docs/rules/README.md"), "utf8");
     for (const [id, meta] of all) {
       expect(meta.description.length).toBeGreaterThan(10);
       const doc = path.join(__dirname, "../../../docs/rules", `${id}.md`);
       expect(fs.existsSync(doc)).toBe(true);
+      expect(index, "the index is also the site menu").toContain(`](${id}.md)`);
       // The site takes the page title and search snippet from here (ADR-063). VitePress does not escape quotes in it.
       expect(fs.readFileSync(doc, "utf8"), id).toMatch(new RegExp(`^---\\r?\\ndescription: "[^"]+"\\r?\\n---\\r?\\n\\r?\\n# .+ \\(\`${id}\`\\)\\r?\\n`));
       // Every option key appears in the page's options table.

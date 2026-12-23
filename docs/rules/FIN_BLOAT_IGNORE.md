@@ -6,7 +6,7 @@ description: "Without an ignore file, Cursor and Windsurf index node_modules, bu
 
 Keep build output and lockfiles out of the AI index with an ignore file.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Indexing Bloat |
 | Type | `suggestion` |
@@ -46,4 +46,4 @@ For one file, anywhere in a Markdown file the finding points at:
 <!-- ctxmedic-disable FIN_BLOAT_IGNORE -- reason -->
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

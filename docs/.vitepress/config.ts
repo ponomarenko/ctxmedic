@@ -4,23 +4,14 @@ import { defineConfig } from "vitepress";
 
 const site = "https://ponomarenko.github.io/ctxmedic/";
 const docsDir = path.join(__dirname, "..");
-const rulesDir = path.join(docsDir, "rules");
 
-const groups: Record<string, string[]> = {
-  Safety: ["CRIT_SECRET_LEAK", "ERR_BROKEN_LINK", "WARN_LOCKED_SETTING"],
-  Size: ["WARN_CONTEXT_BLOAT", "WARN_DUPLICATE_RULES", "WARN_SKILL_BUDGET", "FIN_BLOAT_IGNORE"],
-  "Session spend": [],
-  Content: [],
-};
-// New rules land in a group by prefix, so none can be missing from the menu.
-const placed = new Set(Object.values(groups).flat());
-for (const file of fs.readdirSync(rulesDir).sort()) {
-  const id = path.basename(file, ".md");
-  if (id !== "README" && !placed.has(id)) groups[id.startsWith("FIN_") ? "Session spend" : "Content"].push(id);
-}
-
-/** The page's `# ` heading without the rule id; a test keeps every heading in the form "Title (`ID`)". */
-const titleOf = (id: string) => /^# (.+) \(`/m.exec(fs.readFileSync(path.join(rulesDir, `${id}.md`), "utf8"))?.[1] ?? id;
+/** The menu repeats the groups and links of rules/README.md, so there is one list to maintain. */
+const index = fs.readFileSync(path.join(docsDir, "rules/README.md"), "utf8").split("\n## Configuring rules")[0];
+const groups = index.split(/^## /m).slice(1).map((section) => ({
+  text: section.split("\n")[0].trim(),
+  collapsed: true, // VitePress opens the group of the current page
+  items: [...section.matchAll(/^- \[(.+)\]\((\w+)\.md\)/gm)].map(([, text, id]) => ({ text, link: `/rules/${id}` })),
+}));
 
 export default defineConfig({
   title: "ctxmedic",
@@ -31,6 +22,8 @@ export default defineConfig({
   srcExclude: fs.readdirSync(docsDir).filter((name) => name !== "index.md" && name !== "rules").map((name) => (name.endsWith(".md") ? name : `${name}/**`)),
   rewrites: { "rules/README.md": "rules/index.md" },
   markdown: {
+    // The default themes' comment color is below the 4.5:1 contrast minimum.
+    theme: { light: "github-light-high-contrast", dark: "github-dark-high-contrast" },
     // `rewrites` moves the page but not the links to it.
     config: (md) => {
       const normalize = md.normalizeLink;
@@ -50,6 +43,12 @@ export default defineConfig({
       ["meta", { property: "og:title", content: title }],
       ["meta", { property: "og:description", content: description }],
       ["meta", { property: "og:url", content: url }],
+      // Source: scripts/social-card.html
+      ["meta", { property: "og:image", content: `${site}social-card.png` }],
+      ["meta", { property: "og:image:width", content: "1200" }],
+      ["meta", { property: "og:image:height", content: "630" }],
+      ["meta", { property: "og:image:alt", content: "ctxmedic: find out what your AI coding setup costs you, and fix it" }],
+      ["meta", { name: "twitter:card", content: "summary_large_image" }],
     ];
   },
   themeConfig: {
@@ -59,8 +58,9 @@ export default defineConfig({
     ],
     sidebar: [
       { text: "All rules and configuration", link: "/rules/" },
-      ...Object.entries(groups).map(([text, ids]) => ({ text, collapsed: false, items: ids.map((id) => ({ text: titleOf(id), link: `/rules/${id}` })) })),
+      ...groups,
     ],
+    outline: [2, 3],
     search: { provider: "local" },
     socialLinks: [{ icon: "github", link: "https://github.com/ponomarenko/ctxmedic" }],
     editLink: { pattern: "https://github.com/ponomarenko/ctxmedic/edit/main/docs/:path" },

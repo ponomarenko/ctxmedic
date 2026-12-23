@@ -4,7 +4,7 @@ title: Find out what your AI coding setup costs you
 description: Free local checkup for CLAUDE.md, AGENTS.md, Cursor rules, skills and MCP servers. Finds wasted tokens, stale rules and leaked keys, and fixes them.
 hero:
   text: Find out what your AI coding setup costs you, and fix it
-  tagline: "One command, 100% local:<br><code>npx ctxmedic checkup</code>"
+  tagline: One command, 100% local. No account, no telemetry.
   actions:
     - text: See what it finds
       link: /rules/
@@ -34,15 +34,11 @@ features:
 
 ## See a checkup
 
-```bash
-npx ctxmedic checkup
-```
-
 ctxmedic checks the instruction files, skills and MCP servers your AI coding tool
 loads, reads your local session logs, and tells you what wastes tokens and how to
-fix it. It needs Node 20 or later. There is no account and no telemetry.
+fix it. It needs Node 20 or later.
 
-![A ctxmedic checkup finds problems, one treatment merges duplicated instruction files, and the Health Score goes up](assets/checkup.gif)
+<video controls muted playsinline preload="none" width="1160" height="620" poster="/checkup.png" src="/checkup.mp4" aria-label="Screen recording without sound: a checkup finds problems, one treatment merges duplicated instruction files, and the Health Score goes from 36 to 44"></video>
 
 [See all 31 rules](rules/README.md)
 

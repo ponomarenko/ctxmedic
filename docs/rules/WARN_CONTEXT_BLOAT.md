@@ -6,7 +6,7 @@ description: "Everything an AI coding tool loads at startup is sent with every r
 
 Limit the tokens a harness loads at session start.
 
-| | |
+| Property | Value |
 |---|---|
 | Diagnosis | Context Obesity |
 | Type | `suggestion` |
@@ -52,4 +52,4 @@ For one file, anywhere in a Markdown file the finding points at:
 <!-- ctxmedic-disable WARN_CONTEXT_BLOAT -- reason -->
 ```
 
-See [Configuring rules](README.md) for levels, options and `ignores`.
+See [Configuring rules](README.md#configuring-rules) for levels, options and `ignores`.

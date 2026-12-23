@@ -1,0 +1,18 @@
+:root {
+  --vp-code-lang-color: var(--vp-c-text-2);
+}
+
+.hero-command {
+  max-width: 420px;
+}
+
+/* The command is the main thing to copy, so its button does not wait for hover. */
+.hero-command [class*="language-"] > button.copy {
+  opacity: 1;
+}
+
+.vp-doc video {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
