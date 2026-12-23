@@ -5,3 +5,6 @@ allowBuilds:
 overrides:
   # GHSA for esbuild < 0.28.1 (dev server file read on Windows); dev-only, keeps Scorecard clean.
   esbuild: ">=0.28.1"
+  # VitePress 1 pins vite 5, which has open advisories; dev-only. Vite 8 (Rolldown) drops files VitePress 1 needs.
+  "vitepress>vite": ^7.0.0
+  "vitepress>@vitejs/plugin-vue": ^6.0.0

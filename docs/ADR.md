@@ -1185,3 +1185,17 @@ rule page gets a readable title and its own search description.
 - **Internal documents are excluded** in `docs/_config.yml`. A new file in
   `docs/` is published unless it is listed there.
 - **No analytics.** Search Console shows search traffic without a script on the page.
+
+## ADR-064 The public site is built with VitePress
+Replaces how ADR-063 builds the site and excludes files. Its decisions on rule
+pages, titles and analytics stay.
+
+- **VitePress instead of Jekyll.** The site needs a menu, search and a dark
+  theme. VitePress has all three, and the repository already uses Node, pnpm and
+  Vite. It is a root dev dependency and never ships in the npm package.
+- **Addresses do not change.** Pages keep their `.html` names, because search
+  engines already know them.
+- **An allowlist decides what is public:** `docs/index.md` and `docs/rules/`.
+  Other files in `docs/` are not built.
+- **A workflow deploys it** (`.github/workflows/pages.yml`). Pull requests that
+  touch the docs build the site too, and the build fails on a dead link.

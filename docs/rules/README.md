@@ -1,5 +1,4 @@
 ---
-permalink: /rules/
 description: "All 31 ctxmedic rules for CLAUDE.md, AGENTS.md, Cursor rules, skills, MCP servers and session token costs, and how to configure them."
 ---
 

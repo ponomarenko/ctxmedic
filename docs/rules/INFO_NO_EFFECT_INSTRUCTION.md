@@ -1,5 +1,5 @@
 ---
-description: "\"Write clean code\" changes nothing and still costs tokens. How to replace vague agent instructions with concrete, checkable ones."
+description: "Telling an agent to write clean code changes nothing and still costs tokens. How to replace vague agent instructions with concrete, checkable ones."
 ---
 
 # Vague CLAUDE.md instructions that do nothing (`INFO_NO_EFFECT_INSTRUCTION`)

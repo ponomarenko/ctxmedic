@@ -6,3 +6,4 @@ packages/cli/public/
 coverage/
 .DS_Store
 .corpus-build/
+docs/.vitepress/cache/

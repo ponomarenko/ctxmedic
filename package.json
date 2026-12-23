@@ -12,6 +12,8 @@
   "scripts": {
     "build": "pnpm -r --workspace-concurrency=1 run build",
     "test": "vitest run",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p packages/ui/tsconfig.json",
     "corpus": "tsup scripts/finops-corpus.ts --no-config --format cjs --platform node --target node20 --out-dir .corpus-build --silent && node .corpus-build/finops-corpus.cjs"
   },
@@ -20,6 +22,7 @@
     "@types/picomatch": "^4.0.3",
     "tsup": "^8.3.5",
     "typescript": "^6.0.3",
+    "vitepress": "^1.6.4",
     "vitest": "^4.1.11"
   }
 }
