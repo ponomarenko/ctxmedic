@@ -4,6 +4,8 @@ description: Linter, auto-fixer and token-cost analyzer for CLAUDE.md, AGENTS.md
 url: https://ponomarenko.github.io
 baseurl: /ctxmedic
 repository: ponomarenko/ctxmedic
+# Proves site ownership to Google Search Console; public by design.
+google_site_verification: wUNrRToKhFU0xuDzwLWV-hn4BhAgqMizaBsz4teQUJQ
 theme: jekyll-theme-primer
 plugins:
   - jekyll-seo-tag
